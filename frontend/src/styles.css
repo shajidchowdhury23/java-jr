@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-stone-800 antialiased dark:bg-stone-950 dark:text-stone-100;
+    background-image: radial-gradient(rgba(45, 106, 79, 0.12) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  .dark body {
+    background-image: radial-gradient(rgba(183, 228, 199, 0.07) 1px, transparent 1px);
+  }
+  ::selection {
+    background: #d8f3dc;
+    color: #081c15;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 113, 108, 0.5) transparent;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #52b788;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Large action buttons (Run, Debug, ...) */
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-md transition-all enabled:active:scale-95 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400 disabled:opacity-60 disabled:shadow-none dark:disabled:bg-stone-800 dark:disabled:text-stone-500;
+  }
+  .btn-run {
+    @apply bg-java-500 text-white shadow-java-500/20 enabled:hover:bg-java-600;
+  }
+  .btn-debug {
+    @apply bg-amber-500 text-white shadow-amber-500/20 enabled:hover:bg-amber-600;
+  }
+  .btn-beautify {
+    @apply bg-sky-600 text-white shadow-sky-600/20 enabled:hover:bg-sky-700;
+  }
+  .btn-download {
+    @apply bg-stone-800 text-white shadow-stone-800/20 enabled:hover:bg-stone-900;
+  }
+  .btn-danger {
+    @apply bg-rose-600 text-white shadow-rose-600/20 enabled:hover:bg-rose-700;
+  }
+  .btn-outline {
+    @apply border border-stone-200 bg-white text-stone-700 shadow-sm enabled:hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:enabled:hover:bg-stone-700;
+  }
+
+  /* Round header buttons */
+  .pill-btn {
+    @apply inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 shadow-sm transition-all hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700;
+  }
+
+  /* Small buttons inside cards */
+  .mini-btn {
+    @apply inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-600 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700;
+  }
+  .mini-btn-danger {
+    @apply text-rose-700 dark:text-rose-400;
+  }
+
+  /* Preset chips */
+  .chip {
+    @apply rounded-xl bg-stone-100 px-3 py-1.5 text-xs font-medium text-stone-700 transition-all hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700;
+  }
+  .chip-active {
+    @apply bg-java-500 text-white shadow-sm hover:bg-java-500 dark:bg-java-500 dark:text-white dark:hover:bg-java-500;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-800 placeholder:text-stone-400 focus:border-java-500 focus:outline-none focus:ring-2 focus:ring-java-500/30 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100;
+  }
+
+  /* Right-hand drawer (native <dialog>: focus trap and Esc come for free) */
+  .drawer {
+    @apply border-l border-stone-200 bg-white text-stone-800 shadow-2xl dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100;
+    margin: 0 0 0 auto;
+    padding: 0;
+    height: 100%;
+    max-height: none;
+    width: 100%;
+    max-width: 28rem;
+  }
+  .drawer::backdrop,
+  .dialog::backdrop {
+    background: rgba(28, 25, 23, 0.4);
+    backdrop-filter: blur(4px);
+  }
+
+  /* Centered confirm / prompt dialog */
+  .dialog {
+    @apply rounded-2xl border border-stone-200 bg-white p-6 text-stone-800 shadow-2xl dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100;
+    width: min(92vw, 26rem);
+  }
+}

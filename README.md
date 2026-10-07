@@ -3,10 +3,15 @@
 A lightweight, browser-based Java playground and mini IDE.
 Open the site, write Java, Run, Debug, Learn. No install, no login.
 
-**Status:** Phase 0 (architecture). See `docs/`.
+**Status:** Phase 1 complete (editor, local history, backend foundation).
+Run / Stop / Debug / Beautify / Download are disabled until later phases.
 
-## Planned stack
-React + TypeScript + Monaco · Spring Boot 3 (Java 21) · Docker sandbox · IndexedDB history
+## Quick start
+Backend (folder `backend`):  `mvn spring-boot:run`
+Frontend (folder `frontend`): `npm install` then `npm run dev`
+Open http://localhost:5173
+
+Requirements: JDK 21, Maven 3.9+, Node.js 20+.
 
 ## Documentation
 - [Requirements](docs/00-requirements.md)
