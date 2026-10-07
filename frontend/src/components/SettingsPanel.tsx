@@ -1,5 +1,6 @@
 import { commandRegistry } from '../commands/commandRegistry';
 import { useSettingsStore, type Theme } from '../stores/settingsStore';
+import { JAVA_SNIPPETS } from '../editor/javaSnippets';
 
 const FONT_SIZES = [12, 13, 14, 16, 18, 20, 24];
 
@@ -92,6 +93,14 @@ export function SettingsPanel() {
       <section>
         <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-stone-400">Editor shortcuts</h3>
         <ShortcutList items={EDITOR_SHORTCUTS} />
+      </section>
+
+      <section>
+        <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-stone-400">Java snippets</h3>
+        <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">
+          Type a prefix, then press Tab to expand it. Tab again moves to the next blank.
+        </p>
+        <ShortcutList items={JAVA_SNIPPETS.map((s) => [s.prefixes.join(' / '), s.title])} />
       </section>
 
       <p className="text-xs text-stone-500 dark:text-stone-400">
