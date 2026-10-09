@@ -1,5 +1,6 @@
 import { downloadCurrentSource, newDocument, saveCurrentDocument } from '../app/documentActions';
 import { getEditor } from '../editor/editorRef';
+import { runProgram, stopProgram } from '../execution/runner';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTerminalStore } from '../stores/terminalStore';
 import { useUiStore } from '../stores/uiStore';
@@ -8,6 +9,8 @@ import { commandRegistry, type Command } from './commandRegistry';
 function buildCommands(): Command[] {
   const ui = () => useUiStore.getState();
   return [
+    { id: 'run.start', title: 'Run: Run Program', shortcut: 'F5', run: runProgram },
+    { id: 'run.stop', title: 'Run: Stop Program', shortcut: 'Shift+F5', run: stopProgram },
     { id: 'file.save', title: 'File: Save to History', shortcut: 'Ctrl+S', run: saveCurrentDocument },
     { id: 'file.new', title: 'File: New Program', run: newDocument },
     { id: 'file.download', title: 'File: Download .java', run: downloadCurrentSource },

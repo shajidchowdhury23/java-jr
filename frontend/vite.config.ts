@@ -4,16 +4,16 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const backend = env.VITE_BACKEND_URL || 'http://localhost:8080';
   return {
     plugins: [react()],
     server: {
       port: 5173,
       strictPort: true,
       proxy: {
-        '/api': {
-          target: env.VITE_BACKEND_URL || 'http://localhost:8080',
-          changeOrigin: true,
-        },
+        '/api': { target: backend, changeOrigin: true },
+        // Live execution output (WebSocket).
+        '/ws': { target: backend, changeOrigin: true, ws: true },
       },
     },
     build: {

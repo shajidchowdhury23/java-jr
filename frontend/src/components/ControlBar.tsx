@@ -1,13 +1,16 @@
-import { Bug, Download, FilePlus, Play, Save, Sparkles, Square } from 'lucide-react';
+import { Bug, Download, FilePlus, Loader2, Play, Save, Sparkles, Square } from 'lucide-react';
 import { downloadCurrentSource, loadPreset } from '../app/documentActions';
 import { commandRegistry } from '../commands/commandRegistry';
 import { PRESETS } from '../editor/presets';
+import { runProgram, stopProgram } from '../execution/runner';
 import { useEditorStore } from '../stores/editorStore';
+import { selectIsActive, useExecutionStore } from '../stores/executionStore';
 
 const soon = (what: string) => `Coming soon: ${what}`;
 
 export function ControlBar() {
   const code = useEditorStore((s) => s.code);
+  const active = useExecutionStore(selectIsActive);
 
   return (
     <div
@@ -20,12 +23,12 @@ export function ControlBar() {
           Examples:
         </span>
         {PRESETS.map((preset) => {
-          const active = code === preset.code;
+          const selected = code === preset.code;
           return (
             <button
               key={preset.id}
-              className={`chip${active ? ' chip-active' : ''}`}
-              aria-pressed={active}
+              className={`chip${selected ? ' chip-active' : ''}`}
+              aria-pressed={selected}
               onClick={() => void loadPreset(preset)}
             >
               {preset.label}
@@ -35,11 +38,25 @@ export function ControlBar() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-run" disabled title={soon('run your code in a secure sandbox')}>
-          <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-          <span>Run</span>
+        <button
+          className="btn btn-run"
+          disabled={active}
+          onClick={() => void runProgram()}
+          title="Compile and run (F5)"
+        >
+          {active ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+          )}
+          <span>{active ? 'Running…' : 'Run'}</span>
         </button>
-        <button className="btn btn-danger" disabled title={soon('stop a running program')}>
+        <button
+          className="btn btn-danger"
+          disabled={!active}
+          onClick={() => void stopProgram()}
+          title="Stop the running program (Shift+F5)"
+        >
           <Square className="h-4 w-4 fill-current" aria-hidden="true" />
           <span>Stop</span>
         </button>

@@ -1,6 +1,9 @@
 import { deriveFileName } from '../utils/fileName';
 import type { HistoryEntry, HistoryRepository } from './types';
 
+
+import type { ExecutionStatus } from '../execution/types';
+
 export const MAX_REVISIONS = 10;
 export const MAX_NAME_LENGTH = 100;
 
@@ -114,6 +117,17 @@ export class HistoryService {
   async remove(id: string): Promise<void> {
     await this.repository.delete(id);
   }
+
+
+
+  /** Remembers how the last run ended. Not an edit, so the modified time stays the same. */
+  async setExecutionStatus(id: string, status: ExecutionStatus): Promise<void> {
+    const entry = await this.repository.get(id);
+    if (!entry) return;
+    await this.repository.put({ ...entry, lastExecutionStatus: status });
+  }
+
+
 
   /** Restores an older revision; the current code becomes a revision so nothing is lost. */
   async restoreRevision(id: string, index: number): Promise<HistoryEntry> {

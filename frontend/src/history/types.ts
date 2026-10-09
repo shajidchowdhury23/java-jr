@@ -1,10 +1,4 @@
-export type ExecutionStatus =
-  | 'COMPLETED'
-  | 'COMPILATION_ERROR'
-  | 'RUNTIME_ERROR'
-  | 'TIMEOUT'
-  | 'CANCELLED'
-  | 'SYSTEM_ERROR';
+import type { ExecutionStatus } from '../execution/types';
 
 export interface Revision {
   code: string;

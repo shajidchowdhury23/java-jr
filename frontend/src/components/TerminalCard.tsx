@@ -4,6 +4,7 @@ import { formatTerminalLine, useTerminalStore } from '../stores/terminalStore';
 import { useUiStore, type PanelTab } from '../stores/uiStore';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { TerminalPanel } from './TerminalPanel';
+import { ExecutionFooter } from './ExecutionFooter';
 
 interface TabProps {
   id: PanelTab;
@@ -110,13 +111,7 @@ export function TerminalCard() {
         {tab === 'terminal' ? <TerminalPanel /> : <DiagnosticsPanel />}
       </div>
 
-      <div className="flex items-center justify-between border-t border-stone-800/80 bg-stone-900/80 px-4 py-2 font-mono text-[11px] text-stone-400">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-stone-500" aria-hidden="true" />
-          Idle
-        </span>
-        <span>Execution Time: --</span>
-      </div>
+      <ExecutionFooter />
     </section>
   );
 }

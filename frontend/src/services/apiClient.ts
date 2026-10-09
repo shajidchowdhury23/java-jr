@@ -1,3 +1,5 @@
+import type { ExecutionStatus } from '../execution/types';
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
 export interface HealthResponse {
@@ -5,6 +7,20 @@ export interface HealthResponse {
   service: string;
   javaVersion: string;
   timestamp: string;
+}
+
+export interface ExecutionAccepted {
+  executionId: string;
+  status: ExecutionStatus;
+}
+
+export interface ExecutionResult {
+  executionId: string;
+  status: ExecutionStatus;
+  finished: boolean;
+  compileTimeMs: number;
+  runTimeMs: number;
+  totalTimeMs: number;
 }
 
 export class ApiRequestError extends Error {
@@ -35,6 +51,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** ws:// or wss:// URL for the backend, derived from the API base (or this page when proxied). */
+export function buildWebSocketUrl(path: string): string {
+  const base = API_BASE || window.location.origin;
+  return base.replace(/^http/, 'ws') + path;
+}
+
 export const api = {
   health: () => request<HealthResponse>('/health', { signal: AbortSignal.timeout(5000) }),
+  execute: (code: string) =>
+    request<ExecutionAccepted>('/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }),
+  stop: (id: string) => request<ExecutionAccepted>(`/stop/${encodeURIComponent(id)}`, { method: 'POST' }),
+  getExecution: (id: string) => request<ExecutionResult>(`/executions/${encodeURIComponent(id)}`),
 };

@@ -72,6 +72,15 @@ describe('HistoryService', () => {
     expect(await service.list()).toHaveLength(0);
   });
 
+  it('remembers the last execution status without changing the modified time', async () => {
+    const service = makeService();
+    const entry = await service.save({ code: 'class A {}' });
+    await service.setExecutionStatus(entry.id, 'COMPLETED');
+    const [stored] = await service.list();
+    expect(stored.lastExecutionStatus).toBe('COMPLETED');
+    expect(stored.updatedAt).toBe(entry.updatedAt);
+  });
+
   it('restores a revision and keeps the current code as a revision', async () => {
     const service = makeService();
     const first = await service.save({ code: 'old' });

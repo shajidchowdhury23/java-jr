@@ -13,6 +13,7 @@ import type { HistoryEntry } from '../history/types';
 import { useEditorStore } from '../stores/editorStore';
 import { useUiStore } from '../stores/uiStore';
 import { formatDate, messageOf } from '../utils/format';
+import { STATUS_INFO } from '../execution/statusInfo';
 
 let lastHandledFocusNonce = 0;
 
@@ -122,7 +123,7 @@ export function HistoryPanel() {
                   </span>
                 </span>
                 <span className="mb-1.5 block text-[10px] font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400">
-                  {entry.lastExecutionStatus ?? 'Not run yet'}
+                {entry.lastExecutionStatus ? STATUS_INFO[entry.lastExecutionStatus].label : 'Not run yet'}
                 </span>
                 <span className="line-clamp-2 whitespace-pre-wrap break-all rounded border border-stone-200/60 bg-white p-2 font-mono text-[11px] text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">
                   {entry.code.slice(0, 120)}

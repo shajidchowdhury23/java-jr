@@ -1,0 +1,195 @@
+package com.javajr.execution;
+
+import com.javajr.config.ExecutionProperties;
+import com.javajr.diagnostics.Diagnostic;
+import com.javajr.diagnostics.Severity;
+import com.javajr.sandbox.DockerCommands;
+import com.javajr.sandbox.ExecResult;
+import com.javajr.sandbox.OutputSink;
+import com.javajr.sandbox.Sandbox;
+import com.javajr.sandbox.SandboxException;
+import com.javajr.sandbox.SandboxService;
+import com.javajr.sandbox.StreamType;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.stereotype.Component;
+
+/** The pipeline for one execution: sandbox -> write source -> compile -> run -> classify -> clean up. */
+@Component
+public class ExecutionRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(ExecutionRunner.class);
+
+    private static final String SANDBOX_UNAVAILABLE =
+            "The execution environment is not available right now. Please try again shortly.";
+    private static final String STOPPED_TEXT = "\nProgram stopped by user.\n\nProcess terminated.\n";
+    private static final int COMPILE_OUTPUT_LIMIT = 64 * 1024;
+
+    private final SandboxService sandboxService;
+    private final ActiveSandboxes active;
+    private final ExecutionProperties props;
+
+    public ExecutionRunner(SandboxService sandboxService, ActiveSandboxes active, ExecutionProperties props) {
+        this.sandboxService = sandboxService;
+        this.active = active;
+        this.props = props;
+    }
+
+    public void run(ExecutionRecord record, String code, SourceInfo info) {
+        MDC.put("execution_id", record.id());
+        long startNanos = System.nanoTime();
+        Sandbox sandbox = null;
+        try {
+            if (record.isCancelRequested()) {
+                stopped(record);
+                return;
+            }
+            record.transitionTo(ExecutionStatus.COMPILING);
+            record.append(EventType.SYSTEM, "Starting sandbox...\n");
+
+            sandbox = sandboxService.create(record.id());
+            active.register(record.id(), sandbox);
+            if (record.isCancelRequested()) {
+                stopped(record);
+                return;
+            }
+
+            sandbox.writeFile(info.fileName(), code);
+
+            if (!compile(record, sandbox, info)) {
+                return;
+            }
+            if (record.mode() == ExecutionMode.COMPILE) {
+                record.finish(ExecutionStatus.COMPLETED, "Compilation succeeded.", 0, "\nCompilation succeeded.\n");
+                return;
+            }
+            execute(record, sandbox, info);
+        } catch (SandboxException e) {
+            log.error("sandbox failure", e);
+            record.finish(ExecutionStatus.SANDBOX_ERROR, SANDBOX_UNAVAILABLE, null, "\n" + SANDBOX_UNAVAILABLE + "\n");
+        } catch (RuntimeException e) {
+            log.error("unexpected execution failure", e);
+            systemError(record);
+        } finally {
+            active.unregister(record.id());
+            if (sandbox != null) {
+                sandbox.close();
+            }
+            if (!record.isTerminal()) {
+                systemError(record);
+            }
+            log.info("execution finished status={} duration_ms={} source_size={}",
+                    record.getStatus(), (System.nanoTime() - startNanos) / 1_000_000,
+                    code.getBytes(StandardCharsets.UTF_8).length);
+            MDC.remove("execution_id");
+        }
+    }
+
+    /** Returns true when compilation succeeded and the run can continue. */
+    private boolean compile(ExecutionRecord record, Sandbox sandbox, SourceInfo info) {
+        record.append(EventType.SYSTEM, "$ javac " + info.fileName() + "\n");
+
+        StringBuilder output = new StringBuilder();
+        OutputSink sink = (stream, text) -> {
+            synchronized (output) {
+                if (output.length() < COMPILE_OUTPUT_LIMIT) {
+                    output.append(text);
+                }
+            }
+            return true;
+        };
+
+        long start = System.nanoTime();
+        ExecResult result = sandbox.exec(DockerCommands.javac(info.fileName()), sink, props.compileTimeout());
+        record.setCompileMs(elapsedMs(start));
+
+        if (record.isCancelRequested()) {
+            stopped(record);
+            return false;
+        }
+        if (result.timedOut()) {
+            record.finish(ExecutionStatus.TIMEOUT, "Compilation took too long.", null, "\nCompilation timed out.\n");
+            return false;
+        }
+
+        String text;
+        synchronized (output) {
+            text = output.toString().replace(DockerCommands.WORKSPACE + "/", "");
+        }
+        if (!text.isBlank()) {
+            record.append(EventType.COMPILE_OUTPUT, text.endsWith("\n") ? text : text + "\n");
+        }
+        List<Diagnostic> diagnostics = JavacOutputParser.parse(text);
+        record.setDiagnostics(diagnostics);
+
+        if (result.exitCode() != 0) {
+            long errors = diagnostics.stream().filter(d -> d.severity() == Severity.ERROR).count();
+            String message = "Compilation failed with " + Math.max(errors, 1) + " error(s).";
+            record.finish(ExecutionStatus.COMPILATION_ERROR, message, result.exitCode(), "\n" + message + "\n");
+            return false;
+        }
+        record.transitionTo(ExecutionStatus.COMPILED);
+        return true;
+    }
+
+    private void execute(ExecutionRecord record, Sandbox sandbox, SourceInfo info) {
+        record.transitionTo(ExecutionStatus.RUNNING);
+        record.append(EventType.SYSTEM, "$ java " + info.mainClass() + "\n");
+
+        AtomicLong bytes = new AtomicLong();
+        OutputSink sink = (stream, text) -> {
+            long total = bytes.addAndGet(text.getBytes(StandardCharsets.UTF_8).length);
+            if (total > props.maxOutputBytes()) {
+                return false;
+            }
+            record.append(stream == StreamType.STDOUT ? EventType.STDOUT : EventType.STDERR, text);
+            return true;
+        };
+
+        long start = System.nanoTime();
+        ExecResult result = sandbox.exec(DockerCommands.java(info.mainClass()), sink, props.timeout());
+        long runMs = elapsedMs(start);
+        record.setRunMs(runMs);
+
+        if (record.isCancelRequested()) {
+            stopped(record);
+        } else if (result.timedOut()) {
+            String message = "Time limit exceeded (" + props.timeoutMs() / 1000 + "s). The program was stopped.";
+            record.finish(ExecutionStatus.TIMEOUT, message, null, "\n" + message + "\n");
+        } else if (result.outputLimitExceeded()) {
+            String message = "Output limit exceeded (" + props.maxOutputBytes() / 1024 + " KB). The program was stopped.";
+            record.finish(ExecutionStatus.OUTPUT_LIMIT, message, null, "\n" + message + "\n");
+        } else if (result.exitCode() == 0) {
+            record.finish(ExecutionStatus.COMPLETED, "Process finished with exit code 0", 0, finishedText(0, runMs));
+        } else if (result.exitCode() == 137 && sandbox.wasOomKilled()) {
+            String message = "Memory limit exceeded (" + props.maxMemoryMb() + " MB). The program was stopped.";
+            record.finish(ExecutionStatus.MEMORY_LIMIT, message, result.exitCode(), "\n" + message + "\n");
+        } else {
+            record.finish(ExecutionStatus.RUNTIME_ERROR, "Process finished with exit code " + result.exitCode(),
+                    result.exitCode(), finishedText(result.exitCode(), runMs));
+        }
+    }
+
+    private static void stopped(ExecutionRecord record) {
+        record.finish(ExecutionStatus.CANCELLED, "Program stopped by user.", null, STOPPED_TEXT);
+    }
+
+    private static void systemError(ExecutionRecord record) {
+        String message = "Something went wrong while running your program.";
+        record.finish(ExecutionStatus.SYSTEM_ERROR, message, null, "\n" + message + "\n");
+    }
+
+    private static String finishedText(int exitCode, long runMs) {
+        return "\nProcess finished with exit code " + exitCode + "\nExecution time: "
+                + String.format(Locale.ROOT, "%.2f", runMs / 1000.0) + "s\n";
+    }
+
+    private static long elapsedMs(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
+    }
+}
