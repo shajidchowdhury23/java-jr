@@ -2,6 +2,7 @@ import { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
 import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
 import { registerJavaSnippets } from './javaSnippetProvider';
+import { registerJdkCompletions } from '../completion/provider';
 
 // Java only needs the base editor worker (tokenization is built in).
 self.MonacoEnvironment = {
@@ -39,3 +40,4 @@ monaco.editor.defineTheme(EDITOR_THEME, {
 });
 
 registerJavaSnippets();
+registerJdkCompletions();

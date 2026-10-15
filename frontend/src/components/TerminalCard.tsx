@@ -1,21 +1,23 @@
 import { Copy, ShieldAlert, Terminal, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { formatTerminalLine, useTerminalStore } from '../stores/terminalStore';
 import { useUiStore, type PanelTab } from '../stores/uiStore';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
-import { TerminalPanel } from './TerminalPanel';
 import { ExecutionFooter } from './ExecutionFooter';
+import { TerminalPanel } from './TerminalPanel';
 
 interface TabProps {
   id: PanelTab;
   active: boolean;
   accent: string;
   icon: ReactNode;
+  badge?: number;
   children: ReactNode;
   onSelect: (id: PanelTab) => void;
 }
 
-function Tab({ id, active, accent, icon, children, onSelect }: TabProps) {
+function Tab({ id, active, accent, icon, badge, children, onSelect }: TabProps) {
   return (
     <button
       role="tab"
@@ -27,6 +29,11 @@ function Tab({ id, active, accent, icon, children, onSelect }: TabProps) {
     >
       {icon}
       {children}
+      {badge ? (
+        <span className="rounded-full bg-stone-700 px-1.5 text-[10px] text-stone-100" aria-label={`${badge} items`}>
+          {badge}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -38,6 +45,7 @@ export function TerminalCard() {
   const autoScroll = useTerminalStore((s) => s.autoScroll);
   const clear = useTerminalStore((s) => s.clear);
   const toggleAutoScroll = useTerminalStore((s) => s.toggleAutoScroll);
+  const problemCount = useDiagnosticsStore((s) => s.diagnostics.length + (s.runtimeError ? 1 : 0));
 
   async function copyOutput() {
     try {
@@ -70,6 +78,7 @@ export function TerminalCard() {
             active={tab === 'diagnostics'}
             accent="text-amber-400"
             icon={<ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
+            badge={problemCount}
             onSelect={setTab}
           >
             Diagnostics

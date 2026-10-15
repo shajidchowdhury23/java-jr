@@ -6,6 +6,9 @@ import { hasUnsavedWork, useEditorStore } from '../stores/editorStore';
 import { useUiStore } from '../stores/uiStore';
 import { deriveFileName } from '../utils/fileName';
 import { messageOf } from '../utils/format';
+import { getEditor } from '../editor/editorRef';
+import { api, ApiRequestError } from '../services/apiClient';
+import { useTerminalStore } from '../stores/terminalStore';
 
 const ui = () => useUiStore.getState();
 const editor = () => useEditorStore.getState();
@@ -129,5 +132,56 @@ export async function restoreHistoryRevision(entry: HistoryEntry, index: number)
     ui().flash(`Restored an earlier version of ${restored.name}`);
   } catch (error) {
     reportError('Could not restore', error);
+  }
+}
+
+
+
+let formatting = false;
+
+function replaceEditorText(text: string): void {
+  const instance = getEditor();
+  const model = instance?.getModel();
+  if (!instance || !model) {
+    editor().setCode(text);
+    return;
+  }
+  // One undo step, so Ctrl+Z brings the old code back; the cursor stays where it was.
+  const position = instance.getPosition();
+  instance.pushUndoStop();
+  instance.executeEdits('beautify', [{ range: model.getFullModelRange(), text }]);
+  instance.pushUndoStop();
+  if (position) instance.setPosition(position);
+}
+
+export async function beautifyCurrentCode(): Promise<void> {
+  if (formatting) return;
+  const before = editor().code;
+  if (before.trim() === '') {
+    ui().flash('Nothing to format: the editor is empty.');
+    return;
+  }
+
+  formatting = true;
+  try {
+    const result = await api.format(before);
+    if (editor().code !== before) {
+      ui().flash('The code changed while formatting. Press Beautify again.');
+      return;
+    }
+    if (!result.changed) {
+      ui().flash('Your code is already formatted');
+      return;
+    }
+    replaceEditorText(result.formatted);
+    ui().flash('Code formatted');
+  } catch (error) {
+    const message =
+      error instanceof ApiRequestError ? error.message : 'Cannot reach the Java Jr backend. Is it running?';
+    useTerminalStore.getState().append('stderr', message);
+    ui().setPanelTab('terminal');
+    ui().flash('Could not format the code');
+  } finally {
+    formatting = false;
   }
 }

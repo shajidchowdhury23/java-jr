@@ -1,11 +1,16 @@
 import * as monaco from 'monaco-editor';
-import { JAVA_SNIPPETS } from './javaSnippets';
+import { extensionRegistry } from '../extensions/registry';
 
-/** Registers the snippets with Monaco so they appear in the suggestion list. */
+/** Offers the snippets contributed by extensions (not after a dot, where methods are wanted). */
 export function registerJavaSnippets(): monaco.IDisposable {
   return monaco.languages.registerCompletionItemProvider('java', {
     provideCompletionItems(model, position) {
       const word = model.getWordUntilPosition(position);
+      const before = model.getLineContent(position.lineNumber).slice(0, word.startColumn - 1);
+      if (before.endsWith('.')) {
+        return { suggestions: [] };
+      }
+
       const range = {
         startLineNumber: position.lineNumber,
         endLineNumber: position.lineNumber,
@@ -14,7 +19,7 @@ export function registerJavaSnippets(): monaco.IDisposable {
       };
 
       return {
-        suggestions: JAVA_SNIPPETS.flatMap((snippet) =>
+        suggestions: extensionRegistry.snippets().flatMap((snippet) =>
           snippet.prefixes.map((prefix) => ({
             label: prefix,
             detail: snippet.title,

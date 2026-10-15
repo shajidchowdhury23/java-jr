@@ -1,6 +1,7 @@
 package com.javajr.dto;
 
 import com.javajr.diagnostics.Diagnostic;
+import com.javajr.diagnostics.RuntimeError;
 import com.javajr.execution.ExecutionMode;
 import com.javajr.execution.ExecutionStatus;
 import java.time.Instant;
@@ -20,5 +21,6 @@ public record ExecutionResponse(
         long compileTimeMs,
         long runTimeMs,
         long totalTimeMs,
-        Instant createdAt) {
+        Instant createdAt,
+        RuntimeError runtimeError) {
 }

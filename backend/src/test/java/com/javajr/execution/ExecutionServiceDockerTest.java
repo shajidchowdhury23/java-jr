@@ -3,6 +3,7 @@ package com.javajr.execution;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.javajr.diagnostics.Severity;
 import com.javajr.dto.ExecutionResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -16,24 +17,11 @@ import org.springframework.boot.test.context.SpringBootTest;
         "javajr.execution.timeout-ms=3000",
         "javajr.execution.max-output-bytes=20000"
 })
-@EnabledIf("dockerReady")
+@EnabledIf("com.javajr.testsupport.DockerAvailability#imageReady")
 class ExecutionServiceDockerTest {
 
     @Autowired
     private ExecutionService service;
-
-    static boolean dockerReady() {
-        try {
-            Output result = run("docker", "image", "inspect", "javajr-sandbox:21");
-            if (result.exit() != 0) {
-                System.out.println("DOCKER CHECK: exit code " + result.exit() + " -> " + result.text());
-            }
-            return result.exit() == 0;
-        } catch (Exception e) {
-            System.out.println("DOCKER CHECK FAILED: " + e);
-            return false;
-        }
-    }
 
     private record Output(int exit, String text) {
     }
@@ -109,6 +97,9 @@ class ExecutionServiceDockerTest {
         assertEquals(ExecutionStatus.RUNTIME_ERROR, result.status());
         assertEquals(1, result.exitCode());
         assertTrue(result.stderr().contains("ArithmeticException"));
+        assertEquals("java.lang.ArithmeticException", result.runtimeError().exceptionType());
+        assertEquals(3, result.runtimeError().line());
+        assertTrue(result.runtimeError().explanation().toLowerCase().contains("zero"));
     }
 
     @Test
@@ -192,5 +183,58 @@ class ExecutionServiceDockerTest {
         assertEquals("", result.stdout());
         List<ExecutionEvent> events = record.eventsAfter(0);
         assertTrue(events.stream().noneMatch(e -> e.status() == ExecutionStatus.RUNNING));
+    }
+
+    @Test
+    void debugModeReportsLintWarningsAndStillRuns() throws Exception {
+        ExecutionRecord record = service.submit("""
+                import java.util.*;
+                public class Main {
+                    public static void main(String[] args) {
+                        List list = new ArrayList();
+                        list.add("x");
+                        System.out.println(list);
+                    }
+                }
+                """, ExecutionMode.DEBUG);
+        ExecutionResponse result = await(record).toResponse();
+
+        assertEquals(ExecutionStatus.COMPLETED, result.status());
+        assertTrue(result.stdout().contains("[x]"));
+        assertTrue(result.diagnostics().stream()
+                        .anyMatch(d -> d.severity() == Severity.WARNING && d.message().contains("raw type")),
+                result.compilerOutput());
+    }
+
+    @Test
+    void explainsAMissingMainMethod() throws Exception {
+        ExecutionResponse result = runToEnd("""
+                public class Main {
+                    void hello() { }
+                }
+                """);
+
+        assertEquals(ExecutionStatus.RUNTIME_ERROR, result.status());
+        assertEquals("MainMethodNotFound", result.runtimeError().exceptionType());
+    }
+
+
+
+    @Test
+    void debugModeAddsStaticAnalysisFindings() throws Exception {
+        ExecutionRecord record = service.submit("""
+                public class Main {
+                    public static void main(String[] args) {
+                        for (int i = 0; i < 0; i++) {
+                            System.out.println(i);
+                        }
+                    }
+                }
+                """, ExecutionMode.DEBUG);
+        ExecutionResponse result = await(record).toResponse();
+
+        assertEquals(ExecutionStatus.COMPLETED, result.status());
+        assertTrue(result.diagnostics().stream().anyMatch(d -> "loop-never-runs".equals(d.rule())),
+                result.diagnostics().toString());
     }
 }

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.javajr.diagnostics.RuntimeError;
 
 /**
  * The live state of one execution: its status, numbered events and results.
@@ -35,6 +36,7 @@ public final class ExecutionRecord {
     private final StringBuilder stderr = new StringBuilder();
     private final StringBuilder compilerOutput = new StringBuilder();
     private List<Diagnostic> diagnostics = List.of();
+    private RuntimeError runtimeError;
     private Integer exitCode;
     private String message;
     private long compileMs;
@@ -134,6 +136,19 @@ public final class ExecutionRecord {
         }
     }
 
+    public void setRuntimeError(RuntimeError runtimeError) {
+        synchronized (lock) {
+            this.runtimeError = runtimeError;
+        }
+    }
+
+    public String stderrText() {
+        synchronized (lock) {
+            return stderr.toString();
+        }
+    }
+
+
     public void setCompileMs(long compileMs) {
         synchronized (lock) {
             this.compileMs = compileMs;
@@ -175,7 +190,7 @@ public final class ExecutionRecord {
             long total = totalMs >= 0 ? totalMs : (System.nanoTime() - createdNanos) / 1_000_000;
             return new ExecutionResponse(id, mode, status, status.isTerminal(), message, exitCode,
                     stdout.toString(), stderr.toString(), compilerOutput.toString(),
-                    List.copyOf(diagnostics), compileMs, runMs, total, createdAt);
+                    List.copyOf(diagnostics), compileMs, runMs, total, createdAt, runtimeError);
         }
     }
 

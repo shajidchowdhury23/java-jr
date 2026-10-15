@@ -2,7 +2,10 @@ package com.javajr.execution;
 
 import com.javajr.config.ExecutionProperties;
 import com.javajr.diagnostics.Diagnostic;
+import com.javajr.diagnostics.DiagnosticsService;
+import com.javajr.diagnostics.ErrorExplainer;
 import com.javajr.diagnostics.Severity;
+import com.javajr.diagnostics.StackTraceParser;
 import com.javajr.sandbox.DockerCommands;
 import com.javajr.sandbox.ExecResult;
 import com.javajr.sandbox.OutputSink;
@@ -11,6 +14,8 @@ import com.javajr.sandbox.SandboxException;
 import com.javajr.sandbox.SandboxService;
 import com.javajr.sandbox.StreamType;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
@@ -33,11 +38,14 @@ public class ExecutionRunner {
     private final SandboxService sandboxService;
     private final ActiveSandboxes active;
     private final ExecutionProperties props;
+    private final DiagnosticsService diagnosticsService;
 
-    public ExecutionRunner(SandboxService sandboxService, ActiveSandboxes active, ExecutionProperties props) {
+    public ExecutionRunner(SandboxService sandboxService, ActiveSandboxes active, ExecutionProperties props,
+                           DiagnosticsService diagnosticsService) {
         this.sandboxService = sandboxService;
         this.active = active;
         this.props = props;
+        this.diagnosticsService = diagnosticsService;
     }
 
     public void run(ExecutionRecord record, String code, SourceInfo info) {
@@ -49,6 +57,10 @@ public class ExecutionRunner {
                 stopped(record);
                 return;
             }
+
+            // Debug runs start with the instant static analysis; the findings stay even if the sandbox fails.
+            List<Diagnostic> staticFindings = staticFindingsFor(record, code);
+
             record.transitionTo(ExecutionStatus.COMPILING);
             record.append(EventType.SYSTEM, "Starting sandbox...\n");
 
@@ -61,7 +73,7 @@ public class ExecutionRunner {
 
             sandbox.writeFile(info.fileName(), code);
 
-            if (!compile(record, sandbox, info)) {
+            if (!compile(record, sandbox, info, staticFindings)) {
                 return;
             }
             if (record.mode() == ExecutionMode.COMPILE) {
@@ -90,8 +102,24 @@ public class ExecutionRunner {
         }
     }
 
+    private List<Diagnostic> staticFindingsFor(ExecutionRecord record, String code) {
+        if (record.mode() != ExecutionMode.DEBUG) {
+            return List.of();
+        }
+        try {
+            List<Diagnostic> findings = diagnosticsService.analyze(code).diagnostics();
+            if (!findings.isEmpty()) {
+                record.setDiagnostics(findings);
+            }
+            return findings;
+        } catch (RuntimeException e) {
+            log.warn("static analysis failed", e);
+            return List.of();
+        }
+    }
+
     /** Returns true when compilation succeeded and the run can continue. */
-    private boolean compile(ExecutionRecord record, Sandbox sandbox, SourceInfo info) {
+    private boolean compile(ExecutionRecord record, Sandbox sandbox, SourceInfo info, List<Diagnostic> staticFindings) {
         record.append(EventType.SYSTEM, "$ javac " + info.fileName() + "\n");
 
         StringBuilder output = new StringBuilder();
@@ -105,7 +133,8 @@ public class ExecutionRunner {
         };
 
         long start = System.nanoTime();
-        ExecResult result = sandbox.exec(DockerCommands.javac(info.fileName()), sink, props.compileTimeout());
+        boolean lint = record.mode() == ExecutionMode.DEBUG;
+        ExecResult result = sandbox.exec(DockerCommands.javac(info.fileName(), lint), sink, props.compileTimeout());
         record.setCompileMs(elapsedMs(start));
 
         if (record.isCancelRequested()) {
@@ -124,11 +153,15 @@ public class ExecutionRunner {
         if (!text.isBlank()) {
             record.append(EventType.COMPILE_OUTPUT, text.endsWith("\n") ? text : text + "\n");
         }
-        List<Diagnostic> diagnostics = JavacOutputParser.parse(text);
-        record.setDiagnostics(diagnostics);
+
+        List<Diagnostic> compilerDiagnostics = JavacOutputParser.parse(text);
+        List<Diagnostic> merged = new ArrayList<>(compilerDiagnostics.stream().map(ErrorExplainer::enrich).toList());
+        merged.addAll(staticFindings);
+        merged.sort(Comparator.comparingInt(Diagnostic::line).thenComparingInt(Diagnostic::column));
+        record.setDiagnostics(merged);
 
         if (result.exitCode() != 0) {
-            long errors = diagnostics.stream().filter(d -> d.severity() == Severity.ERROR).count();
+            long errors = compilerDiagnostics.stream().filter(d -> d.severity() == Severity.ERROR).count();
             String message = "Compilation failed with " + Math.max(errors, 1) + " error(s).";
             record.finish(ExecutionStatus.COMPILATION_ERROR, message, result.exitCode(), "\n" + message + "\n");
             return false;
@@ -155,6 +188,9 @@ public class ExecutionRunner {
         ExecResult result = sandbox.exec(DockerCommands.java(info.mainClass()), sink, props.timeout());
         long runMs = elapsedMs(start);
         record.setRunMs(runMs);
+        if (!record.isCancelRequested() && !result.timedOut() && !result.outputLimitExceeded()) {
+            StackTraceParser.parse(record.stderrText(), info.fileName()).ifPresent(record::setRuntimeError);
+        }
 
         if (record.isCancelRequested()) {
             stopped(record);

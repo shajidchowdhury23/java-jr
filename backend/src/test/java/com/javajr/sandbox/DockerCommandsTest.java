@@ -8,6 +8,8 @@ import com.javajr.config.ExecutionProperties;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 class DockerCommandsTest {
 
     private final ExecutionProperties props =
@@ -57,5 +59,12 @@ class DockerCommandsTest {
     @Test
     void acceptsPackageQualifiedClassNames() {
         assertTrue(DockerCommands.java("com.demo.App").contains("com.demo.App"));
+    }
+
+    @Test
+    void javacKeepsDebugInfoAndOptionallyEnablesLint() {
+        assertTrue(DockerCommands.javac("Main.java").contains("-g"));
+        assertFalse(DockerCommands.javac("Main.java").contains("-Xlint:all"));
+        assertTrue(DockerCommands.javac("Main.java", true).contains("-Xlint:all"));
     }
 }

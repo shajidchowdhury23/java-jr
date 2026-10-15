@@ -1,3 +1,4 @@
+import type { Diagnostic, RuntimeError } from '../diagnostics/types';
 import type { ExecutionStatus } from '../execution/types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
@@ -18,9 +19,24 @@ export interface ExecutionResult {
   executionId: string;
   status: ExecutionStatus;
   finished: boolean;
+  message?: string;
+  exitCode?: number;
+  diagnostics: Diagnostic[];
+  runtimeError?: RuntimeError;
   compileTimeMs: number;
   runTimeMs: number;
   totalTimeMs: number;
+}
+
+export interface FormatResponse {
+  formatted: string;
+  changed: boolean;
+}
+
+export interface DiagnosticsResponse {
+  analyzed: boolean;
+  note?: string;
+  diagnostics: Diagnostic[];
 }
 
 export class ApiRequestError extends Error {
@@ -51,6 +67,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+function postCode<T>(path: string, code: string): Promise<T> {
+  return request<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+}
+
 /** ws:// or wss:// URL for the backend, derived from the API base (or this page when proxied). */
 export function buildWebSocketUrl(path: string): string {
   const base = API_BASE || window.location.origin;
@@ -59,12 +83,10 @@ export function buildWebSocketUrl(path: string): string {
 
 export const api = {
   health: () => request<HealthResponse>('/health', { signal: AbortSignal.timeout(5000) }),
-  execute: (code: string) =>
-    request<ExecutionAccepted>('/execute', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code }),
-    }),
+  execute: (code: string) => postCode<ExecutionAccepted>('/execute', code),
+  debug: (code: string) => postCode<ExecutionAccepted>('/debug', code),
+  diagnostics: (code: string) => postCode<DiagnosticsResponse>('/diagnostics', code),
+  format: (code: string) => postCode<FormatResponse>('/format', code),
   stop: (id: string) => request<ExecutionAccepted>(`/stop/${encodeURIComponent(id)}`, { method: 'POST' }),
   getExecution: (id: string) => request<ExecutionResult>(`/executions/${encodeURIComponent(id)}`),
 };

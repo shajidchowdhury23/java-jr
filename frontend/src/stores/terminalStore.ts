@@ -20,6 +20,7 @@ export const LINE_PREFIX: Record<LineKind, string> = {
 };
 
 export function formatTerminalLine(line: TerminalLine): string {
+  if (line.text === '') return ''; // blank lines stay blank, with no lone "#"
   // Shell-style command lines ("$ javac Main.java") read better without a prefix.
   if (line.kind === 'system' && line.text.startsWith('$ ')) return line.text;
   return LINE_PREFIX[line.kind] + line.text;
@@ -44,7 +45,7 @@ export const useTerminalStore = create<TerminalState>()((set) => ({
     {
       id: nextId++,
       kind: 'system',
-      text: 'Ready. Press Run (F5) to compile and run your program. Debug and Beautify are coming soon.',
+      text: 'Ready. Press Run (F5) to compile and run your program. Debug is coming soon.',      
       open: false,
     },
   ],

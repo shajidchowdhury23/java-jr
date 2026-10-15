@@ -45,6 +45,13 @@ public class ExecutionController {
         return accepted(service.submit(request.code(), ExecutionMode.COMPILE));
     }
 
+    @PostMapping("/debug")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Compile with all lint warnings, then run, collecting diagnostics")
+    public ExecutionAccepted debug(@Valid @RequestBody SourceCodeRequest request) {
+        return accepted(service.submit(request.code(), ExecutionMode.DEBUG));
+    }
+
     @PostMapping("/stop/{id}")
     @Operation(summary = "Stop a running execution (idempotent)")
     public ExecutionAccepted stop(@PathVariable String id) {

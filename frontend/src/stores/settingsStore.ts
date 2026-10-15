@@ -6,12 +6,10 @@ export type Theme = 'dark' | 'light';
 interface SettingsState {
   theme: Theme;
   fontSize: number;
-  minimap: boolean;
   wordWrap: boolean;
   setTheme: (theme: Theme) => void;
   toggleTheme: () => void;
   setFontSize: (size: number) => void;
-  setMinimap: (enabled: boolean) => void;
   setWordWrap: (enabled: boolean) => void;
 }
 
@@ -27,12 +25,10 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       theme: preferredTheme(),
       fontSize: 14,
-      minimap: true,
       wordWrap: false,
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
       setFontSize: (fontSize) => set({ fontSize: Math.min(32, Math.max(10, fontSize)) }),
-      setMinimap: (minimap) => set({ minimap }),
       setWordWrap: (wordWrap) => set({ wordWrap }),
     }),
     {
@@ -41,7 +37,6 @@ export const useSettingsStore = create<SettingsState>()(
       partialize: (s) => ({
         theme: s.theme,
         fontSize: s.fontSize,
-        minimap: s.minimap,
         wordWrap: s.wordWrap,
       }),
     },

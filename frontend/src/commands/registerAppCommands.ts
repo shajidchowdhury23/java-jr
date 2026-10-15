@@ -1,6 +1,7 @@
-import { downloadCurrentSource, newDocument, saveCurrentDocument } from '../app/documentActions';
+import { beautifyCurrentCode, downloadCurrentSource, newDocument, saveCurrentDocument } from '../app/documentActions';
 import { getEditor } from '../editor/editorRef';
-import { runProgram, stopProgram } from '../execution/runner';
+import { extensionRegistry } from '../extensions/registry';
+import { debugProgram, runProgram, stopProgram } from '../execution/runner';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useTerminalStore } from '../stores/terminalStore';
 import { useUiStore } from '../stores/uiStore';
@@ -10,7 +11,9 @@ function buildCommands(): Command[] {
   const ui = () => useUiStore.getState();
   return [
     { id: 'run.start', title: 'Run: Run Program', shortcut: 'F5', run: runProgram },
+    { id: 'run.debug', title: 'Run: Debug Program (find problems)', shortcut: 'F6', run: debugProgram },
     { id: 'run.stop', title: 'Run: Stop Program', shortcut: 'Shift+F5', run: stopProgram },
+    { id: 'edit.beautify', title: 'Edit: Beautify Code', shortcut: 'Shift+Alt+F', run: beautifyCurrentCode },
     { id: 'file.save', title: 'File: Save to History', shortcut: 'Ctrl+S', run: saveCurrentDocument },
     { id: 'file.new', title: 'File: New Program', run: newDocument },
     { id: 'file.download', title: 'File: Download .java', run: downloadCurrentSource },
@@ -30,8 +33,9 @@ function buildCommands(): Command[] {
   ];
 }
 
-/** Registers every application command; returns a function that removes them again. */
+/** Registers the app's commands plus those contributed by extensions; returns a function that removes them. */
 export function registerAppCommands(): () => void {
-  const disposers = buildCommands().map((command) => commandRegistry.register(command));
+  const commands = [...buildCommands(), ...extensionRegistry.commands()];
+  const disposers = commands.map((command) => commandRegistry.register(command));
   return () => disposers.forEach((dispose) => dispose());
 }

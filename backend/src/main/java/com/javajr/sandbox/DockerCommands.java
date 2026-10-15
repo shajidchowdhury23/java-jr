@@ -92,13 +92,22 @@ public final class DockerCommands {
     }
 
     public static List<String> javac(String fileName) {
+        return javac(fileName, false);
+    }
+
+    /** -g keeps variable names, so null errors name the variable. lint adds all compiler warnings. */
+    public static List<String> javac(String fileName, boolean lint) {
         if (!SAFE_FILE.matcher(fileName).matches()) {
             throw new IllegalArgumentException("Unsafe file name");
         }
-        return List.of("javac",
+        List<String> command = new ArrayList<>(List.of("javac",
                 "-J-XX:+UseSerialGC", "-J-XX:TieredStopAtLevel=1", "-J-Xmx256m",
-                "-proc:none", "-encoding", "UTF-8",
-                "-d", WORKSPACE, WORKSPACE + "/" + fileName);
+                "-proc:none", "-encoding", "UTF-8", "-g"));
+        if (lint) {
+            command.add("-Xlint:all");
+        }
+        command.addAll(List.of("-d", WORKSPACE, WORKSPACE + "/" + fileName));
+        return List.copyOf(command);
     }
 
     public static List<String> java(String mainClass) {

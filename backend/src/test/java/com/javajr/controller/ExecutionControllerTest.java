@@ -51,6 +51,14 @@ class ExecutionControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+
+    @Test
+    void debugEndpointValidatesToo() throws Exception {
+        postJson("/api/v1/debug", "{\"code\":\"\"}")
+                .andExpect(status().isBadRequest());
+    }
+
+
     @Test
     void unknownExecutionIsNotFound() throws Exception {
         mvc.perform(get("/api/v1/executions/doesnotexist"))

@@ -1,16 +1,18 @@
 import { Bug, Download, FilePlus, Loader2, Play, Save, Sparkles, Square } from 'lucide-react';
-import { downloadCurrentSource, loadPreset } from '../app/documentActions';
+import { beautifyCurrentCode, downloadCurrentSource, loadPreset } from '../app/documentActions';
 import { commandRegistry } from '../commands/commandRegistry';
 import { PRESETS } from '../editor/presets';
-import { runProgram, stopProgram } from '../execution/runner';
+import { debugProgram, runProgram, stopProgram } from '../execution/runner';
 import { useEditorStore } from '../stores/editorStore';
 import { selectIsActive, useExecutionStore } from '../stores/executionStore';
-
-const soon = (what: string) => `Coming soon: ${what}`;
 
 export function ControlBar() {
   const code = useEditorStore((s) => s.code);
   const active = useExecutionStore(selectIsActive);
+  const mode = useExecutionStore((s) => s.mode);
+
+  const running = active && mode !== 'debug';
+  const debugging = active && mode === 'debug';
 
   return (
     <div
@@ -44,12 +46,12 @@ export function ControlBar() {
           onClick={() => void runProgram()}
           title="Compile and run (F5)"
         >
-          {active ? (
+          {running ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             <Play className="h-4 w-4 fill-current" aria-hidden="true" />
           )}
-          <span>{active ? 'Running…' : 'Run'}</span>
+          <span>{running ? 'Running…' : 'Run'}</span>
         </button>
         <button
           className="btn btn-danger"
@@ -60,11 +62,24 @@ export function ControlBar() {
           <Square className="h-4 w-4 fill-current" aria-hidden="true" />
           <span>Stop</span>
         </button>
-        <button className="btn btn-debug" disabled title={soon('compiler and static-analysis diagnostics')}>
-          <Bug className="h-4 w-4" aria-hidden="true" />
-          <span>Debug</span>
+        <button
+          className="btn btn-debug"
+          disabled={active}
+          onClick={() => void debugProgram()}
+          title="Find problems: compile with all warnings, check for likely mistakes, then run (F6)"
+        >
+          {debugging ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Bug className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>{debugging ? 'Debugging…' : 'Debug'}</span>
         </button>
-        <button className="btn btn-beautify" disabled title={soon('format your code with a real Java formatter')}>
+        <button
+          className="btn btn-beautify"
+          onClick={() => void beautifyCurrentCode()}
+          title="Format your code (Shift+Alt+F)"
+        >
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           <span>Beautify</span>
         </button>

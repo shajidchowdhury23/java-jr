@@ -1,7 +1,8 @@
 import { historyService } from '../history/historyInstance';
-import { api, ApiRequestError, buildWebSocketUrl } from '../services/apiClient';
+import { api, ApiRequestError, buildWebSocketUrl, type ExecutionResult } from '../services/apiClient';
+import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { useEditorStore } from '../stores/editorStore';
-import { selectIsActive, useExecutionStore } from '../stores/executionStore';
+import { selectIsActive, useExecutionStore, type RunKind } from '../stores/executionStore';
 import { useTerminalStore, type LineKind } from '../stores/terminalStore';
 import { useUiStore } from '../stores/uiStore';
 import { messageOf } from '../utils/format';
@@ -12,9 +13,14 @@ const MAX_RECONNECTS = 3;
 interface ActiveRun {
   id: string;
   docId: string | null;
+  mode: RunKind;
+  /** The code that was submitted (results describe exactly this text). */
+  code: string;
   lastSeq: number;
   attempts: number;
   finished: boolean;
+  /** True once the final server result has been applied (instant findings must not overwrite it). */
+  resultApplied: boolean;
   socket: WebSocket | null;
 }
 
@@ -29,9 +35,19 @@ let current: ActiveRun | null = null;
 
 const terminal = () => useTerminalStore.getState();
 const execution = () => useExecutionStore.getState();
+const diagnostics = () => useDiagnosticsStore.getState();
 const ui = () => useUiStore.getState();
 
-export async function runProgram(): Promise<void> {
+export function runProgram(): Promise<void> {
+  return start('run');
+}
+
+/** Debug = compile with all warnings + static analysis + run, collecting every problem found. */
+export function debugProgram(): Promise<void> {
+  return start('debug');
+}
+
+async function start(mode: RunKind): Promise<void> {
   if (selectIsActive(execution())) return;
 
   const { code, docId } = useEditorStore.getState();
@@ -41,23 +57,27 @@ export async function runProgram(): Promise<void> {
   }
 
   terminal().clear();
-  execution().reset();
-  execution().setStatus('QUEUED');
+  diagnostics().clear();
+  execution().begin(mode);
   ui().setPanelTab('terminal');
 
   try {
-    const accepted = await api.execute(code);
+    const accepted = mode === 'debug' ? await api.debug(code) : await api.execute(code);
     execution().setExecutionId(accepted.executionId);
     const run: ActiveRun = {
       id: accepted.executionId,
       docId,
+      mode,
+      code,
       lastSeq: 0,
       attempts: 0,
       finished: false,
+      resultApplied: false,
       socket: null,
     };
     current = run;
     connect(run);
+    if (mode === 'debug') void showInstantFindings(run);
   } catch (error) {
     execution().reset();
     terminal().append('stderr', describeSubmitError(error));
@@ -78,6 +98,23 @@ export async function stopProgram(): Promise<void> {
 function describeSubmitError(error: unknown): string {
   if (error instanceof ApiRequestError) return error.message;
   return 'Cannot reach the Java Jr backend. Is it running?';
+}
+
+/** The static analysis answers in milliseconds, long before compile and run are done. */
+async function showInstantFindings(run: ActiveRun): Promise<void> {
+  try {
+    const result = await api.diagnostics(run.code);
+    if (run.resultApplied || execution().executionId !== run.id) return;
+    diagnostics().setResult({
+      diagnostics: result.diagnostics,
+      runtimeError: null,
+      analyzedCode: run.code,
+      origin: 'debug',
+      executionId: run.id,
+    });
+  } catch {
+    // The full result will follow once the run finishes.
+  }
 }
 
 function connect(run: ActiveRun): void {
@@ -124,16 +161,38 @@ function finish(run: ActiveRun, status: ExecutionStatus): void {
   run.finished = true;
   if (current === run) current = null;
   run.socket?.close();
-  void loadFinalTime(run);
+  void loadFinalResult(run);
   void rememberStatus(run, status);
 }
 
-async function loadFinalTime(run: ActiveRun): Promise<void> {
+async function loadFinalResult(run: ActiveRun): Promise<void> {
   try {
     const result = await api.getExecution(run.id);
+    if (execution().executionId !== run.id) return; // a newer run has started
+
     execution().setFinalTime(run.id, result.runTimeMs > 0 ? result.runTimeMs : result.compileTimeMs);
+    run.resultApplied = true;
+    diagnostics().setResult({
+      diagnostics: result.diagnostics ?? [],
+      runtimeError: result.runtimeError ?? null,
+      analyzedCode: run.code,
+      origin: run.mode,
+      executionId: run.id,
+    });
+    announceProblems(run, result);
   } catch {
-    // The footer simply keeps showing "--".
+    // The footer simply keeps showing "--" and the Diagnostics tab stays as it was.
+  }
+}
+
+function announceProblems(run: ActiveRun, result: ExecutionResult): void {
+  const hasErrors =
+    result.runtimeError != null || (result.diagnostics ?? []).some((d) => d.severity === 'ERROR');
+  if (hasErrors) {
+    terminal().append('system', 'Open the Diagnostics tab for an explanation.');
+  }
+  if (run.mode === 'debug') {
+    ui().setPanelTab('diagnostics');
   }
 }
 

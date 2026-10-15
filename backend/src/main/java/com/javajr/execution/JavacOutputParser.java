@@ -47,7 +47,7 @@ public final class JavacOutputParser {
                 next++;
             }
 
-            result.add(new Diagnostic(line, column, severity, message, detail.length() == 0 ? null : detail.toString()));
+            result.add(new Diagnostic(line, column, severity, message, detail.length() == 0 ? null : detail.toString(), null));
             i = next - 1;
         }
         return result;
