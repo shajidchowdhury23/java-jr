@@ -29,3 +29,11 @@ javajr:
     max-concurrent-executions: ${MAX_CONCURRENT_EXECUTIONS:4}
     max-queued-jobs: ${MAX_QUEUED_JOBS:8}
     retention-seconds: ${EXECUTION_RETENTION_SECONDS:600}
+  security:
+    rate-limit-executions-per-minute: ${RATE_LIMIT_EXECUTIONS_PER_MINUTE:30}
+    rate-limit-light-per-minute: ${RATE_LIMIT_LIGHT_PER_MINUTE:120}
+    max-active-executions-per-client: ${MAX_ACTIVE_EXECUTIONS_PER_CLIENT:3}
+    trust-forwarded-headers: ${TRUST_FORWARDED_HEADERS:false}
+    max-request-body-bytes: ${MAX_REQUEST_BODY_BYTES:262144}
+  admin:
+    metrics-token: ${METRICS_TOKEN:}    

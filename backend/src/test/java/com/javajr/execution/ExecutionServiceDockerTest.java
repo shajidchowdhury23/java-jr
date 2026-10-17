@@ -15,7 +15,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(properties = {
         "javajr.execution.timeout-ms=3000",
-        "javajr.execution.max-output-bytes=20000"
+        "javajr.execution.max-output-bytes=20000",
+        "javajr.security.max-active-executions-per-client=2"
 })
 @EnabledIf("com.javajr.testsupport.DockerAvailability#imageReady")
 class ExecutionServiceDockerTest {
@@ -236,5 +237,32 @@ class ExecutionServiceDockerTest {
         assertEquals(ExecutionStatus.COMPLETED, result.status());
         assertTrue(result.diagnostics().stream().anyMatch(d -> "loop-never-runs".equals(d.rule())),
                 result.diagnostics().toString());
+    }
+
+    @Test
+    void limitsHowManyProgramsOneVisitorCanRunAtOnce() throws Exception {
+        String loop = """
+                public class Main {
+                    public static void main(String[] args) {
+                        while (true) { }
+                    }
+                }
+                """;
+        ExecutionRecord first = service.submit(loop, ExecutionMode.RUN, "visitor-a");
+        ExecutionRecord second = service.submit(loop, ExecutionMode.RUN, "visitor-a");
+
+        com.javajr.exception.ApiException error = org.junit.jupiter.api.Assertions.assertThrows(
+                com.javajr.exception.ApiException.class,
+                () -> service.submit(loop, ExecutionMode.RUN, "visitor-a"));
+        assertEquals("TOO_MANY_ACTIVE_EXECUTIONS", error.getCode());
+        assertEquals(429, error.getStatus().value());
+
+        // A different visitor is not affected.
+        ExecutionRecord other = service.submit(loop, ExecutionMode.RUN, "visitor-b");
+
+        for (ExecutionRecord record : new ExecutionRecord[] {first, second, other}) {
+            service.stop(record.id());
+            await(record);
+        }
     }
 }

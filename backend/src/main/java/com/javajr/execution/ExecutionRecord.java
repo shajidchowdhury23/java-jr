@@ -25,6 +25,7 @@ public final class ExecutionRecord {
 
     private final String id;
     private final ExecutionMode mode;
+    private final String owner;
     private final Instant createdAt = Instant.now();
     private final long createdNanos = System.nanoTime();
     private final Object lock = new Object();
@@ -47,8 +48,23 @@ public final class ExecutionRecord {
     private volatile boolean cancelRequested;
 
     public ExecutionRecord(String id, ExecutionMode mode) {
+        this(id, mode, "anonymous");
+    }
+
+    public ExecutionRecord(String id, ExecutionMode mode, String owner) {
         this.id = id;
         this.mode = mode;
+        this.owner = owner;
+    }
+
+    /** Who started this execution (a client address); used to limit simultaneous runs per visitor. */
+    public String owner() {
+        return owner;
+    }
+
+    /** Milliseconds since this execution was created (at the start of a run, this is its time in the queue). */
+    public long ageMillis() {
+        return (System.nanoTime() - createdNanos) / 1_000_000;
     }
 
     public String id() {

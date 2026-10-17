@@ -8,7 +8,9 @@ import com.javajr.execution.ExecutionEvent;
 import com.javajr.execution.ExecutionMode;
 import com.javajr.execution.ExecutionRecord;
 import com.javajr.execution.ExecutionService;
+import com.javajr.security.ClientIdentity;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -26,30 +28,32 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExecutionController {
 
     private final ExecutionService service;
+    private final ClientIdentity clients;
 
-    public ExecutionController(ExecutionService service) {
+    public ExecutionController(ExecutionService service, ClientIdentity clients) {
         this.service = service;
+        this.clients = clients;
     }
 
     @PostMapping("/execute")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Compile and run a program in the sandbox")
-    public ExecutionAccepted execute(@Valid @RequestBody SourceCodeRequest request) {
-        return accepted(service.submit(request.code(), ExecutionMode.RUN));
+    public ExecutionAccepted execute(@Valid @RequestBody SourceCodeRequest request, HttpServletRequest http) {
+        return accepted(service.submit(request.code(), ExecutionMode.RUN, clients.of(http)));
     }
 
     @PostMapping("/compile")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Compile a program without running it")
-    public ExecutionAccepted compile(@Valid @RequestBody SourceCodeRequest request) {
-        return accepted(service.submit(request.code(), ExecutionMode.COMPILE));
+    public ExecutionAccepted compile(@Valid @RequestBody SourceCodeRequest request, HttpServletRequest http) {
+        return accepted(service.submit(request.code(), ExecutionMode.COMPILE, clients.of(http)));
     }
 
     @PostMapping("/debug")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Compile with all lint warnings, then run, collecting diagnostics")
-    public ExecutionAccepted debug(@Valid @RequestBody SourceCodeRequest request) {
-        return accepted(service.submit(request.code(), ExecutionMode.DEBUG));
+    public ExecutionAccepted debug(@Valid @RequestBody SourceCodeRequest request, HttpServletRequest http) {
+        return accepted(service.submit(request.code(), ExecutionMode.DEBUG, clients.of(http)));
     }
 
     @PostMapping("/stop/{id}")

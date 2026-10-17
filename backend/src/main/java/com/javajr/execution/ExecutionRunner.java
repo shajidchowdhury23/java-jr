@@ -6,6 +6,7 @@ import com.javajr.diagnostics.DiagnosticsService;
 import com.javajr.diagnostics.ErrorExplainer;
 import com.javajr.diagnostics.Severity;
 import com.javajr.diagnostics.StackTraceParser;
+import com.javajr.metrics.ExecutionMetrics;
 import com.javajr.sandbox.DockerCommands;
 import com.javajr.sandbox.ExecResult;
 import com.javajr.sandbox.OutputSink;
@@ -39,17 +40,20 @@ public class ExecutionRunner {
     private final ActiveSandboxes active;
     private final ExecutionProperties props;
     private final DiagnosticsService diagnosticsService;
+    private final ExecutionMetrics metrics;
 
     public ExecutionRunner(SandboxService sandboxService, ActiveSandboxes active, ExecutionProperties props,
-                           DiagnosticsService diagnosticsService) {
+                           DiagnosticsService diagnosticsService, ExecutionMetrics metrics) {
         this.sandboxService = sandboxService;
         this.active = active;
         this.props = props;
         this.diagnosticsService = diagnosticsService;
+        this.metrics = metrics;
     }
 
     public void run(ExecutionRecord record, String code, SourceInfo info) {
         MDC.put("execution_id", record.id());
+        metrics.queueWait(record.ageMillis()); // at this moment, the age is the time spent waiting in the queue
         long startNanos = System.nanoTime();
         Sandbox sandbox = null;
         try {
@@ -64,7 +68,9 @@ public class ExecutionRunner {
             record.transitionTo(ExecutionStatus.COMPILING);
             record.append(EventType.SYSTEM, "Starting sandbox...\n");
 
+            long sandboxStartNanos = System.nanoTime();
             sandbox = sandboxService.create(record.id());
+            metrics.sandboxStart(elapsedMs(sandboxStartNanos));
             active.register(record.id(), sandbox);
             if (record.isCancelRequested()) {
                 stopped(record);
@@ -95,6 +101,7 @@ public class ExecutionRunner {
             if (!record.isTerminal()) {
                 systemError(record);
             }
+            metrics.finished(record.toResponse());
             log.info("execution finished status={} duration_ms={} source_size={}",
                     record.getStatus(), (System.nanoTime() - startNanos) / 1_000_000,
                     code.getBytes(StandardCharsets.UTF_8).length);

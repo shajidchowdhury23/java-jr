@@ -34,6 +34,17 @@ public class ExecutionStore {
                 .collect(Collectors.toSet());
     }
 
+
+
+    /** How many unfinished executions belong to this client. */
+    public long activeCountFor(String owner) {
+        return records.values().stream()
+                .filter(record -> record.owner().equals(owner) && !record.isTerminal())
+                .count();
+    }
+
+
+
     public int evictFinishedBefore(Instant cutoff) {
         int removed = 0;
         for (Iterator<ExecutionRecord> it = records.values().iterator(); it.hasNext(); ) {

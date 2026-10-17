@@ -1,7 +1,9 @@
 package com.javajr.execution;
 
 import com.javajr.config.ExecutionProperties;
+import com.javajr.config.SecurityProperties;
 import com.javajr.exception.ApiException;
+import com.javajr.metrics.ExecutionMetrics;
 import com.javajr.service.SourceCodeValidator;
 import jakarta.annotation.PreDestroy;
 import java.util.UUID;
@@ -12,39 +14,63 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-/** Admission control and lookup: validates, queues, finds and stops executions. */
+/** Admission control and lookup: validates, limits, queues, finds and stops executions. */
 @Service
 public class ExecutionService {
+
+    private static final String ANONYMOUS = "anonymous";
 
     private final SourceCodeValidator validator;
     private final ExecutionStore store;
     private final ExecutionRunner runner;
     private final ActiveSandboxes active;
+    private final SecurityProperties security;
+    private final ExecutionMetrics metrics;
     private final ThreadPoolExecutor pool;
+    private final Object admission = new Object();
 
-    public ExecutionService(ExecutionProperties props, SourceCodeValidator validator, ExecutionStore store,
-                            ExecutionRunner runner, ActiveSandboxes active) {
+    public ExecutionService(ExecutionProperties props, SecurityProperties security, SourceCodeValidator validator,
+                            ExecutionStore store, ExecutionRunner runner, ActiveSandboxes active,
+                            ExecutionMetrics metrics) {
         this.validator = validator;
         this.store = store;
         this.runner = runner;
         this.active = active;
+        this.security = security;
+        this.metrics = metrics;
         this.pool = new ThreadPoolExecutor(
                 props.maxConcurrentExecutions(), props.maxConcurrentExecutions(),
                 0L, TimeUnit.MILLISECONDS,
                 new ArrayBlockingQueue<>(props.maxQueuedJobs()),
                 Thread.ofPlatform().name("exec-", 0).daemon().factory());
+        metrics.bindPool(pool);
     }
 
     public ExecutionRecord submit(String code, ExecutionMode mode) {
+        return submit(code, mode, ANONYMOUS);
+    }
+
+    /** owner identifies the caller, so one visitor cannot occupy every slot. */
+    public ExecutionRecord submit(String code, ExecutionMode mode, String owner) {
         validator.validate(code);
         SourceInfo info = SourceAnalyzer.analyze(code);
 
-        ExecutionRecord record = new ExecutionRecord(UUID.randomUUID().toString().replace("-", ""), mode);
-        store.put(record);
+        ExecutionRecord record = new ExecutionRecord(UUID.randomUUID().toString().replace("-", ""), mode, owner);
+        synchronized (admission) {
+            long running = store.activeCountFor(owner);
+            if (running >= security.maxActiveExecutionsPerClient()) {
+                metrics.rejected("too_many_active");
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ACTIVE_EXECUTIONS",
+                        "You already have " + running + " programs running. Stop one or wait for it to finish.");
+            }
+            store.put(record);
+        }
+
         try {
             pool.execute(() -> runner.run(record, code, info));
         } catch (RejectedExecutionException e) {
             store.remove(record.id());
+            metrics.rejected("queue_full");
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "EXECUTION_QUEUE_FULL",
                     "The server is busy running other programs. Please try again in a moment.");
         }
