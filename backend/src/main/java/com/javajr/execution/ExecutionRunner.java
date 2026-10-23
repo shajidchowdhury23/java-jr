@@ -77,9 +77,7 @@ public class ExecutionRunner {
                 return;
             }
 
-            sandbox.writeFile(info.fileName(), code);
-
-            if (!compile(record, sandbox, info, staticFindings)) {
+            if (!compile(record, sandbox, info, code, staticFindings)) {
                 return;
             }
             if (record.mode() == ExecutionMode.COMPILE) {
@@ -126,7 +124,8 @@ public class ExecutionRunner {
     }
 
     /** Returns true when compilation succeeded and the run can continue. */
-    private boolean compile(ExecutionRecord record, Sandbox sandbox, SourceInfo info, List<Diagnostic> staticFindings) {
+    private boolean compile(ExecutionRecord record, Sandbox sandbox, SourceInfo info, String code,
+        List<Diagnostic> staticFindings) {
         record.append(EventType.SYSTEM, "$ javac " + info.fileName() + "\n");
 
         StringBuilder output = new StringBuilder();
@@ -140,8 +139,12 @@ public class ExecutionRunner {
         };
 
         long start = System.nanoTime();
+        
         boolean lint = record.mode() == ExecutionMode.DEBUG;
-        ExecResult result = sandbox.exec(DockerCommands.javac(info.fileName(), lint), sink, props.compileTimeout());
+        // One docker call both copies the source into the sandbox and compiles it.
+        ExecResult result = sandbox.exec(
+                DockerCommands.writeAndCompile(info.fileName(), lint, props.javacClassArchive()),
+                code, sink, props.compileTimeout());
         record.setCompileMs(elapsedMs(start));
 
         if (record.isCancelRequested()) {
@@ -152,6 +155,12 @@ public class ExecutionRunner {
             record.finish(ExecutionStatus.TIMEOUT, "Compilation took too long.", null, "\nCompilation timed out.\n");
             return false;
         }
+
+
+        if (result.exitCode() == DockerCommands.WRITE_FAILED_EXIT) {
+            throw new SandboxException("Could not copy the source into the sandbox");
+        }
+
 
         String text;
         synchronized (output) {

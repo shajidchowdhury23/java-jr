@@ -6,9 +6,10 @@ import java.util.List;
 /** One isolated environment for one execution. */
 public interface Sandbox extends AutoCloseable {
 
-    void writeFile(String fileName, String content);
-
     ExecResult exec(List<String> command, OutputSink sink, Duration timeout);
+
+    /** Like exec, but sends stdin to the command and then closes it. */
+    ExecResult exec(List<String> command, String stdin, OutputSink sink, Duration timeout);
 
     boolean wasOomKilled();
 

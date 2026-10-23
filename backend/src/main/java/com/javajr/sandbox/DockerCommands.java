@@ -14,11 +14,14 @@ public final class DockerCommands {
 
     public static final String WORKSPACE = "/workspace";
     public static final String SANDBOX_LABEL = "javajr.sandbox=true";
+    /** Exit code of the "copy the source, then compile" call when the source could not be written. */
+    public static final int WRITE_FAILED_EXIT = 97;
 
     private static final Pattern SAFE_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$");
     private static final Pattern SAFE_FILE = Pattern.compile("^[A-Za-z_$][A-Za-z0-9_$]{0,100}\\.java$");
     private static final Pattern SAFE_CLASS =
             Pattern.compile("^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*$");
+    private static final Pattern SAFE_PATH = Pattern.compile("^/[A-Za-z0-9_./-]{1,200}$");
 
     private DockerCommands() {
     }
@@ -52,20 +55,33 @@ public final class DockerCommands {
     }
 
     public static List<String> exec(String docker, String name, List<String> command) {
+        return exec(docker, name, command, false);
+    }
+
+    /** readsStdin adds -i, so the caller can send input (and must then close it). */
+    public static List<String> exec(String docker, String name, List<String> command, boolean readsStdin) {
         requireSafeName(name);
-        List<String> full = new ArrayList<>(List.of(docker, "exec", "--workdir", WORKSPACE, name));
+        List<String> full = new ArrayList<>(List.of(docker, "exec"));
+        if (readsStdin) {
+            full.add("-i");
+        }
+        full.addAll(List.of("--workdir", WORKSPACE, name));
         full.addAll(command);
         return full;
     }
 
-    /** Writes stdin into a file. The script is a constant; the file name is validated and passed as $1. */
-    public static List<String> writeFile(String docker, String name, String fileName) {
-        requireSafeName(name);
-        if (!SAFE_FILE.matcher(fileName).matches()) {
-            throw new IllegalArgumentException("Unsafe file name");
-        }
-        return List.of(docker, "exec", "-i", "--workdir", WORKSPACE, name,
-                "sh", "-c", "cat > \"$1\"", "sh", WORKSPACE + "/" + fileName);
+    /**
+     * Copies the source (sent on standard input) into the sandbox and then runs javac, in ONE docker call
+     * (every extra call costs about 100 ms). The shell script is a constant; the file name and every javac
+     * option are separate arguments, never part of the script. Exit code 97 means the copy failed.
+     */
+    public static List<String> writeAndCompile(String fileName, boolean lint, String classArchive) {
+        requireSafeFile(fileName);
+        List<String> command = new ArrayList<>(List.of(
+                "sh", "-c", "cat > \"$1\" || exit " + WRITE_FAILED_EXIT + "; shift; exec \"$@\"",
+                "sh", WORKSPACE + "/" + fileName));
+        command.addAll(javac(fileName, lint, classArchive));
+        return List.copyOf(command);
     }
 
     public static List<String> remove(String docker, String name) {
@@ -78,31 +94,41 @@ public final class DockerCommands {
         return List.of(docker, "inspect", "-f", "{{.State.OOMKilled}}", name);
     }
 
-
-
     public static List<String> inspectRunning(String docker, String name) {
         requireSafeName(name);
         return List.of(docker, "inspect", "-f", "{{.State.Running}}", name);
     }
-
-
 
     public static List<String> listSandboxNames(String docker) {
         return List.of(docker, "ps", "-a", "--filter", "label=" + SANDBOX_LABEL, "--format", "{{.Names}}");
     }
 
     public static List<String> javac(String fileName) {
-        return javac(fileName, false);
+        return javac(fileName, false, "");
     }
 
-    /** -g keeps variable names, so null errors name the variable. lint adds all compiler warnings. */
     public static List<String> javac(String fileName, boolean lint) {
-        if (!SAFE_FILE.matcher(fileName).matches()) {
-            throw new IllegalArgumentException("Unsafe file name");
-        }
+        return javac(fileName, lint, "");
+    }
+
+    /**
+     * -g keeps variable names, so null errors name the variable. lint adds all compiler warnings.
+     * classArchive (optional) is the class-data archive that makes javac start faster; the -J options here
+     * must match the ones used to build it in sandbox/Dockerfile.
+     */
+    public static List<String> javac(String fileName, boolean lint, String classArchive) {
+        requireSafeFile(fileName);
         List<String> command = new ArrayList<>(List.of("javac",
-                "-J-XX:+UseSerialGC", "-J-XX:TieredStopAtLevel=1", "-J-Xmx256m",
-                "-proc:none", "-encoding", "UTF-8", "-g"));
+                "-J-XX:+UseSerialGC", "-J-XX:TieredStopAtLevel=1", "-J-Xmx256m"));
+        if (classArchive != null && !classArchive.isBlank()) {
+            if (!SAFE_PATH.matcher(classArchive).matches()) {
+                throw new IllegalArgumentException("Unsafe archive path");
+            }
+            command.add("-J-XX:SharedArchiveFile=" + classArchive);
+            // A missing or stale archive is skipped silently instead of printing into the compiler output.
+            command.add("-J-Xlog:disable");
+        }
+        command.addAll(List.of("-proc:none", "-encoding", "UTF-8", "-g"));
         if (lint) {
             command.add("-Xlint:all");
         }
@@ -123,6 +149,12 @@ public final class DockerCommands {
     private static void requireSafeName(String name) {
         if (!SAFE_NAME.matcher(name).matches()) {
             throw new IllegalArgumentException("Unsafe container name");
+        }
+    }
+
+    private static void requireSafeFile(String fileName) {
+        if (!SAFE_FILE.matcher(fileName).matches()) {
+            throw new IllegalArgumentException("Unsafe file name");
         }
     }
 }

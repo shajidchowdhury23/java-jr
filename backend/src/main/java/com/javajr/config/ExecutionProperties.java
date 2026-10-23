@@ -21,7 +21,9 @@ public record ExecutionProperties(
         @Positive int maxPids,
         @Positive int maxConcurrentExecutions,
         @Positive int maxQueuedJobs,
-        @Positive long retentionSeconds) {
+        @Positive long retentionSeconds,
+        /** Path of javac's class-data archive inside the sandbox image; blank switches it off. */
+        String javacClassArchive) {
 
     public Duration timeout() {
         return Duration.ofMillis(timeoutMs);

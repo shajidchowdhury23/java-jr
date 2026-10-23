@@ -4,6 +4,7 @@ import com.javajr.config.ExecutionProperties;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -30,34 +31,32 @@ final class DockerSandbox implements Sandbox {
     }
 
     @Override
-    public void writeFile(String fileName, String content) {
-        CommandResult result = commands.run(
-                DockerCommands.writeFile(props.dockerBinary(), name, fileName),
-                SHORT_COMMAND,
-                content.getBytes(StandardCharsets.UTF_8));
-        if (result.timedOut() || result.exitCode() != 0) {
-            log.error("writing source failed container={} exit={} stderr={}", name, result.exitCode(), result.stderr());
-            throw new SandboxException("Could not copy the source into the sandbox");
-        }
+    public ExecResult exec(List<String> command, OutputSink sink, Duration timeout) {
+        return exec(command, null, sink, timeout);
     }
 
     @Override
-    public ExecResult exec(List<String> command, OutputSink sink, Duration timeout) {
+    public ExecResult exec(List<String> command, String stdin, OutputSink sink, Duration timeout) {
         Process process;
         try {
-            process = new ProcessBuilder(DockerCommands.exec(props.dockerBinary(), name, command)).start();
+            process = new ProcessBuilder(
+                    DockerCommands.exec(props.dockerBinary(), name, command, stdin != null)).start();
         } catch (IOException e) {
             throw new SandboxException("Cannot start docker exec", e);
-        }
-        try {
-            process.getOutputStream().close(); // no stdin for now
-        } catch (IOException ignored) {
-            // nothing to close
         }
 
         AtomicBoolean limitHit = new AtomicBoolean(false);
         Thread outPump = pump(process.getInputStream(), StreamType.STDOUT, sink, limitHit);
         Thread errPump = pump(process.getErrorStream(), StreamType.STDERR, sink, limitHit);
+
+        // Send the input (if any) and close it, so the command never waits for more.
+        try (OutputStream input = process.getOutputStream()) {
+            if (stdin != null) {
+                input.write(stdin.getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (IOException ignored) {
+            // The process may already have ended; its exit code tells the story.
+        }
 
         long deadline = System.nanoTime() + timeout.toNanos();
         boolean timedOut = false;
@@ -109,7 +108,6 @@ final class DockerSandbox implements Sandbox {
         }
     }
 
-
     private boolean isRunning() {
         try {
             CommandResult result = commands.run(
@@ -119,7 +117,6 @@ final class DockerSandbox implements Sandbox {
             return false;
         }
     }
-
 
     @Override
     public void kill() {
