@@ -4,3 +4,10 @@ logging:
       console: ecs
   level:
     com.javajr: INFO
+
+# The API documentation pages are for development; they are not served in production.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
