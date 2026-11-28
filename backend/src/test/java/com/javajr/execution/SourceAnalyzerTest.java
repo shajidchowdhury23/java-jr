@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 class SourceAnalyzerTest {
 
     @Test
@@ -38,5 +41,13 @@ class SourceAnalyzerTest {
         SourceInfo info = SourceAnalyzer.analyze("int x = 1;");
         assertEquals("Main.java", info.fileName());
         assertEquals("Main", info.mainClass());
+    }
+
+    @Test
+    void detectsProgramsThatReadStandardInput() {
+        assertTrue(SourceAnalyzer.analyze(
+                "import java.util.Scanner; class A { void f() { new Scanner(System.in); } }").readsInput());
+        assertFalse(SourceAnalyzer.analyze("class A { void f() { System.out.println(1); } }").readsInput());
+        assertFalse(SourceAnalyzer.analyze("class A { // System.in is only mentioned here\n}").readsInput());
     }
 }

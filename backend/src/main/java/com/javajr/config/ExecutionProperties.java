@@ -22,6 +22,10 @@ public record ExecutionProperties(
         @Positive int maxConcurrentExecutions,
         @Positive int maxQueuedJobs,
         @Positive long retentionSeconds,
+        /** Time limit for programs that read System.in: waiting for a person takes longer than computing. */
+        @Positive long interactiveTimeoutMs,
+        /** Most input (in bytes) one run may receive in total. */
+        @Positive int maxInputBytes,
         /** Path of javac's class-data archive inside the sandbox image; blank switches it off. */
         String javacClassArchive) {
 
@@ -31,5 +35,9 @@ public record ExecutionProperties(
 
     public Duration compileTimeout() {
         return Duration.ofMillis(compileTimeoutMs);
+    }
+
+    public Duration interactiveTimeout() {
+        return Duration.ofMillis(interactiveTimeoutMs);
     }
 }

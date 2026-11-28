@@ -29,6 +29,8 @@ javajr:
     max-concurrent-executions: ${MAX_CONCURRENT_EXECUTIONS:4}
     max-queued-jobs: ${MAX_QUEUED_JOBS:8}
     retention-seconds: ${EXECUTION_RETENTION_SECONDS:600}
+    interactive-timeout-ms: ${INTERACTIVE_TIMEOUT_MS:60000}
+    max-input-bytes: ${MAX_INPUT_BYTES:65536}
     javac-class-archive: ${JAVAC_CLASS_ARCHIVE:/opt/javac.jsa}
   security:
     rate-limit-executions-per-minute: ${RATE_LIMIT_EXECUTIONS_PER_MINUTE:30}

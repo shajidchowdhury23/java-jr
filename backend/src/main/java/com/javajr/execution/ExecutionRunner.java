@@ -25,6 +25,9 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
+import com.javajr.sandbox.ProgramInput;
+import java.time.Duration;
+
 /** The pipeline for one execution: sandbox -> write source -> compile -> run -> classify -> clean up. */
 @Component
 public class ExecutionRunner {
@@ -187,6 +190,16 @@ public class ExecutionRunner {
     }
 
     private void execute(ExecutionRecord record, Sandbox sandbox, SourceInfo info) {
+        // A program that reads System.in gets a keyboard: whatever the user types is sent to it. Waiting for a
+        // person takes longer than computing, so such a program also gets the longer interactive time limit.
+        boolean interactive = info.readsInput();
+        Duration timeout = interactive ? props.interactiveTimeout() : props.timeout();
+        ProgramInput input = null;
+        if (interactive) {
+            input = new ProgramInput(props.maxInputBytes());
+            record.setInput(input);
+        }
+
         record.transitionTo(ExecutionStatus.RUNNING);
         record.append(EventType.SYSTEM, "$ java " + info.mainClass() + "\n");
 
@@ -201,7 +214,10 @@ public class ExecutionRunner {
         };
 
         long start = System.nanoTime();
-        ExecResult result = sandbox.exec(DockerCommands.java(info.mainClass()), sink, props.timeout());
+        List<String> command = DockerCommands.java(info.mainClass());
+        ExecResult result = interactive
+                ? sandbox.exec(command, input, sink, timeout)
+                : sandbox.exec(command, sink, timeout);
         long runMs = elapsedMs(start);
         record.setRunMs(runMs);
         if (!record.isCancelRequested() && !result.timedOut() && !result.outputLimitExceeded()) {
@@ -211,7 +227,7 @@ public class ExecutionRunner {
         if (record.isCancelRequested()) {
             stopped(record);
         } else if (result.timedOut()) {
-            String message = "Time limit exceeded (" + props.timeoutMs() / 1000 + "s). The program was stopped.";
+            String message = "Time limit exceeded (" + timeout.toSeconds() + "s). The program was stopped.";
             record.finish(ExecutionStatus.TIMEOUT, message, null, "\n" + message + "\n");
         } else if (result.outputLimitExceeded()) {
             String message = "Output limit exceeded (" + props.maxOutputBytes() / 1024 + " KB). The program was stopped.";

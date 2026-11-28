@@ -32,15 +32,30 @@ final class DockerSandbox implements Sandbox {
 
     @Override
     public ExecResult exec(List<String> command, OutputSink sink, Duration timeout) {
-        return exec(command, null, sink, timeout);
+        return execute(command, null, null, sink, timeout);
     }
 
     @Override
     public ExecResult exec(List<String> command, String stdin, OutputSink sink, Duration timeout) {
+        return execute(command, stdin, null, sink, timeout);
+    }
+
+    @Override
+    public ExecResult exec(List<String> command, ProgramInput input, OutputSink sink, Duration timeout) {
+        return execute(command, null, input, sink, timeout);
+    }
+
+    /**
+     * stdinText: sent once, then closed (used to copy the source in). input: kept open, so the user can keep
+     * typing while the program runs. With neither, the program gets no input at all.
+     */
+    private ExecResult execute(List<String> command, String stdinText, ProgramInput input, OutputSink sink,
+                               Duration timeout) {
+        boolean readsStdin = stdinText != null || input != null;
         Process process;
         try {
             process = new ProcessBuilder(
-                    DockerCommands.exec(props.dockerBinary(), name, command, stdin != null)).start();
+                    DockerCommands.exec(props.dockerBinary(), name, command, readsStdin)).start();
         } catch (IOException e) {
             throw new SandboxException("Cannot start docker exec", e);
         }
@@ -49,44 +64,54 @@ final class DockerSandbox implements Sandbox {
         Thread outPump = pump(process.getInputStream(), StreamType.STDOUT, sink, limitHit);
         Thread errPump = pump(process.getErrorStream(), StreamType.STDERR, sink, limitHit);
 
-        // Send the input (if any) and close it, so the command never waits for more.
-        try (OutputStream input = process.getOutputStream()) {
-            if (stdin != null) {
-                input.write(stdin.getBytes(StandardCharsets.UTF_8));
+        if (input != null) {
+            input.attach(process.getOutputStream());
+        } else {
+            // Send the text (if any) and close, so the command never waits for more.
+            try (OutputStream stdin = process.getOutputStream()) {
+                if (stdinText != null) {
+                    stdin.write(stdinText.getBytes(StandardCharsets.UTF_8));
+                }
+            } catch (IOException ignored) {
+                // The process may already have ended; its exit code tells the story.
             }
-        } catch (IOException ignored) {
-            // The process may already have ended; its exit code tells the story.
         }
 
-        long deadline = System.nanoTime() + timeout.toNanos();
         boolean timedOut = false;
         try {
-            while (!process.waitFor(50, TimeUnit.MILLISECONDS)) {
-                if (limitHit.get()) {
-                    break;
+            long deadline = System.nanoTime() + timeout.toNanos();
+            try {
+                while (!process.waitFor(50, TimeUnit.MILLISECONDS)) {
+                    if (limitHit.get()) {
+                        break;
+                    }
+                    if (System.nanoTime() - deadline >= 0) {
+                        timedOut = true;
+                        break;
+                    }
                 }
-                if (System.nanoTime() - deadline >= 0) {
-                    timedOut = true;
-                    break;
-                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                kill();
+                process.destroyForcibly();
+                throw new SandboxException("Interrupted while running the program", e);
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            kill();
-            process.destroyForcibly();
-            throw new SandboxException("Interrupted while running the program", e);
-        }
 
-        if (timedOut || limitHit.get()) {
-            kill();
-            process.destroyForcibly();
-        }
-        try {
-            process.waitFor(5, TimeUnit.SECONDS);
-            outPump.join(2000);
-            errPump.join(2000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            if (timedOut || limitHit.get()) {
+                kill();
+                process.destroyForcibly();
+            }
+            try {
+                process.waitFor(5, TimeUnit.SECONDS);
+                outPump.join(2000);
+                errPump.join(2000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        } finally {
+            if (input != null) {
+                input.close();
+            }
         }
 
         int exitCode = process.isAlive() ? -1 : process.exitValue();

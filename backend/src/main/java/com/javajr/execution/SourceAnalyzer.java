@@ -17,6 +17,8 @@ public final class SourceAnalyzer {
             "(?m)^\\s*package\\s+(" + ID + "(?:\\." + ID + ")*)\\s*;");
     private static final int MAX_NAME_LENGTH = 100;
 
+    private static final Pattern STANDARD_INPUT = Pattern.compile("\\bSystem\\s*\\.\\s*in\\b");
+
     private SourceAnalyzer() {
     }
 
@@ -40,7 +42,7 @@ public final class SourceAnalyzer {
 
         Matcher pkg = PACKAGE.matcher(clean);
         String mainClass = pkg.find() ? pkg.group(1) + "." + type : type;
-        return new SourceInfo(fileName, mainClass);
+        return new SourceInfo(fileName, mainClass, STANDARD_INPUT.matcher(clean).find());
     }
 
     private static String stripComments(String code) {

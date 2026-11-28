@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest(properties = {
         "javajr.execution.timeout-ms=3000",
+        "javajr.execution.interactive-timeout-ms=5000",
         "javajr.execution.max-output-bytes=20000",
         "javajr.security.max-active-executions-per-client=2"
 })
@@ -265,4 +266,93 @@ class ExecutionServiceDockerTest {
             await(record);
         }
     }
+
+
+    private static final String ASKS_FOR_A_NAME = """
+            import java.util.Scanner;
+
+            public class Main {
+                public static void main(String[] args) {
+                    Scanner scanner = new Scanner(System.in);
+                    System.out.print("Name: ");
+                    String name = scanner.nextLine();
+                    System.out.println("Hello, " + name);
+                }
+            }
+            """;
+
+    private void waitUntilRunning(ExecutionRecord record) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (record.getStatus() != ExecutionStatus.RUNNING && !record.isTerminal()
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50);
+        }
+        assertEquals(ExecutionStatus.RUNNING, record.getStatus());
+    }
+
+    @Test
+    void aProgramReceivesTheInputTheUserTypes() throws Exception {
+        ExecutionRecord record = service.submit(ASKS_FOR_A_NAME, ExecutionMode.RUN);
+        waitUntilRunning(record);
+
+        service.sendInput(record.id(), "Ada\n", false);
+        ExecutionResponse result = await(record).toResponse();
+
+        assertEquals(ExecutionStatus.COMPLETED, result.status(), result.stderr());
+        assertTrue(result.stdout().contains("Hello, Ada"), result.stdout());
+        assertTrue(record.eventsAfter(0).stream()
+                .anyMatch(e -> e.type() == EventType.STDIN && "Ada\n".equals(e.text())));
+    }
+
+    @Test
+    void endOfInputLetsAProgramFinishReadingEverything() throws Exception {
+        ExecutionRecord record = service.submit("""
+                import java.util.Scanner;
+
+                public class Main {
+                    public static void main(String[] args) {
+                        Scanner scanner = new Scanner(System.in);
+                        int lines = 0;
+                        while (scanner.hasNextLine()) {
+                            scanner.nextLine();
+                            lines++;
+                        }
+                        System.out.println("LINES=" + lines);
+                    }
+                }
+                """, ExecutionMode.RUN);
+        waitUntilRunning(record);
+
+        service.sendInput(record.id(), "one\ntwo\n", false);
+        service.sendInput(record.id(), null, true);
+        ExecutionResponse result = await(record).toResponse();
+
+        assertEquals(ExecutionStatus.COMPLETED, result.status(), result.stderr());
+        assertTrue(result.stdout().contains("LINES=2"), result.stdout());
+    }
+
+    @Test
+    void aProgramThatNeverReadsInputHasNoInputChannel() throws Exception {
+        ExecutionRecord record = service.submit("""
+                public class Main {
+                    public static void main(String[] args) throws Exception {
+                        Thread.sleep(1500);
+                    }
+                }
+                """, ExecutionMode.RUN);
+
+        com.javajr.exception.ApiException error = org.junit.jupiter.api.Assertions.assertThrows(
+                com.javajr.exception.ApiException.class, () -> service.sendInput(record.id(), "x\n", false));
+        assertEquals("NOT_ACCEPTING_INPUT", error.getCode());
+        await(record);
+    }
+
+    @Test
+    void aProgramWaitingForInputEndsAtTheLongerInteractiveLimit() throws Exception {
+        ExecutionResponse result = runToEnd(ASKS_FOR_A_NAME);
+
+        assertEquals(ExecutionStatus.TIMEOUT, result.status());
+        assertTrue(result.message().contains("(5s)"), result.message());
+    }
+
 }

@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import com.javajr.dto.InputRequest;
+import com.javajr.exception.ApiException;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -61,6 +63,20 @@ public class ExecutionController {
     public ExecutionAccepted stop(@PathVariable String id) {
         return accepted(service.stop(id));
     }
+
+
+    @PostMapping("/executions/{id}/input")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Send typed input (and/or the end of the input) to a running program that reads System.in")
+    public ExecutionAccepted input(@PathVariable String id, @Valid @RequestBody InputRequest request) {
+        boolean noText = request.text() == null || request.text().isEmpty();
+        if (noText && !request.endOfInput()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "EMPTY_INPUT", "There is nothing to send.");
+        }
+        service.sendInput(id, request.text(), request.endOfInput());
+        return accepted(service.get(id));
+    }
+
 
     @GetMapping("/executions/{id}")
     @Operation(summary = "Current state and aggregated output of an execution")

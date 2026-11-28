@@ -13,6 +13,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import com.javajr.sandbox.ProgramInput;
 
 /** Admission control and lookup: validates, limits, queues, finds and stops executions. */
 @Service
@@ -96,6 +97,31 @@ public class ExecutionService {
         }
         return record;
     }
+
+
+    /** Sends typed text and/or the end of the input to a running program that reads System.in. */
+    public void sendInput(String id, String text, boolean endOfInput) {
+        ExecutionRecord record = get(id);
+        ProgramInput input = record.input();
+        if (input == null || record.isTerminal()) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_ACCEPTING_INPUT",
+                    "This program is not waiting for input.");
+        }
+        if (text != null && !text.isEmpty()) {
+            switch (input.write(text)) {
+                case CLOSED -> throw new ApiException(HttpStatus.CONFLICT, "NOT_ACCEPTING_INPUT",
+                        "This program is no longer accepting input.");
+                case LIMIT_EXCEEDED -> throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "INPUT_LIMIT",
+                        "This program has received the most input a run may take.");
+                case ACCEPTED -> record.append(EventType.STDIN, text);
+            }
+        }
+        if (endOfInput) {
+            input.end();
+            record.append(EventType.SYSTEM, "[end of input]\n");
+        }
+    }
+
 
     @PreDestroy
     void shutdown() {

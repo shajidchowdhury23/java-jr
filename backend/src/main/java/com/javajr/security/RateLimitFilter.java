@@ -24,7 +24,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
     private static final Pattern EXECUTION_PATH = Pattern.compile("^/api/v1/(execute|debug|compile)$");
-    private static final Pattern LIGHT_PATH = Pattern.compile("^/api/v1/(format|diagnostics)$");
+    private static final Pattern LIGHT_PATH =
+            Pattern.compile("^/api/v1/(format|diagnostics|executions/[A-Za-z0-9]+/input)$");
 
     private final ClientIdentity clients;
     private final ObjectMapper mapper;

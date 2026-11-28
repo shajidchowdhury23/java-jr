@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test;
 class DockerCommandsTest {
 
     private final ExecutionProperties props =
-            new ExecutionProperties("docker", "javajr-sandbox:21", 10000, 15000, 262144, 512, 1.0, 128, 4, 8, 600,
-                    "/opt/javac.jsa");
+    new ExecutionProperties("docker", "javajr-sandbox:21", 10000, 15000, 262144, 512, 1.0, 128, 4, 8, 600,
+    60000, 65536, "/opt/javac.jsa");
 
     private static boolean hasPair(List<String> command, String flag, String value) {
         int i = command.indexOf(flag);

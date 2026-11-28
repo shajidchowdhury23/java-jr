@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.javajr.diagnostics.RuntimeError;
-
+import com.javajr.sandbox.ProgramInput;
 /**
  * The live state of one execution: its status, numbered events and results.
  * Thread-safe. Listeners are called while a lock is held, so they must never block.
@@ -46,6 +46,7 @@ public final class ExecutionRecord {
     private Instant finishedAt;
     private long nextSeq = 1;
     private volatile boolean cancelRequested;
+    private volatile ProgramInput input;
 
     public ExecutionRecord(String id, ExecutionMode mode) {
         this(id, mode, "anonymous");
@@ -82,6 +83,16 @@ public final class ExecutionRecord {
     public void requestCancel() {
         cancelRequested = true;
     }
+
+    /** The program's keyboard; only present for programs that read standard input. */
+    public ProgramInput input() {
+        return input;
+    }
+
+    public void setInput(ProgramInput input) {
+        this.input = input;
+    }
+
 
     public ExecutionStatus getStatus() {
         synchronized (lock) {

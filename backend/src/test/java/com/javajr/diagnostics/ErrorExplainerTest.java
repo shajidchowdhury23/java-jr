@@ -28,7 +28,7 @@ class ErrorExplainerTest {
     void mentionsMissingKeyboardInputForScanner() {
         String text = ErrorExplainer.explainException("java.util.NoSuchElementException", "No line found",
                 "at java.base/java.util.Scanner.nextLine(Scanner.java:1660)");
-        assertTrue(text.contains("keyboard input"));
+                assertTrue(text.contains("input box"));
     }
 
     @Test

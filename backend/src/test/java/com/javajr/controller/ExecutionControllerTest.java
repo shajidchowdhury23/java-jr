@@ -69,4 +69,25 @@ class ExecutionControllerTest {
         mvc.perform(post("/api/v1/stop/doesnotexist"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void inputForAnUnknownExecutionIsNotFound() throws Exception {
+        postJson("/api/v1/executions/doesnotexist/input", "{\"text\":\"hi\\n\"}")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("EXECUTION_NOT_FOUND"));
+    }
+
+    @Test
+    void emptyInputIsRejected() throws Exception {
+        postJson("/api/v1/executions/doesnotexist/input", "{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("EMPTY_INPUT"));
+    }
+
+    @Test
+    void oversizedInputIsRejected() throws Exception {
+        postJson("/api/v1/executions/doesnotexist/input", "{\"text\":\"" + "a".repeat(9000) + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
 }

@@ -141,7 +141,7 @@ public final class ErrorExplainer {
             case "ConcurrentModificationException" ->
                     "A collection was changed while a loop was going through it. Collect the changes and apply them after the loop, or use an Iterator and its remove() method.";
             case "NoSuchElementException" -> stackTrace != null && stackTrace.contains("java.util.Scanner")
-                    ? "The program tried to read input, but there was none. Java Jr does not support keyboard input yet, so programs that use Scanner cannot read anything."
+            ? "The program tried to read input, but there was none left. While it runs, type each answer into the input box under the terminal and press Enter when the program asks for it."
                     : "The program asked for an item that is not there, for example from an empty collection or iterator.";
             case "InputMismatchException" ->
                     "The input was not the type the program asked for, for example text where a number was expected.";
