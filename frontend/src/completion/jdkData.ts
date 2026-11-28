@@ -21,7 +21,7 @@ const collectionMethods = (): JdkMember[] => [
   m('forEach', 'Consumer<? super E> action', 'void', 'Runs the action for every item.'),
 ];
 
-export const JDK_CLASSES: JdkClass[] = [
+const DETAILED_CLASSES: JdkClass[] = [
   {
     name: 'String',
     pkg: 'java.lang',
@@ -540,7 +540,7 @@ export const JDK_CLASSES: JdkClass[] = [
     name: 'Scanner',
     pkg: 'java.util',
     kind: 'class',
-    doc: 'Reads input. (Java Jr does not support keyboard input yet.)',
+    doc: 'Reads input. Type it in the box under the terminal while the program runs.',
     methods: [
       m('nextInt', '', 'int', 'Reads the next whole number.'),
       m('nextLong', '', 'long', 'Reads the next long number.'),
@@ -625,4 +625,69 @@ export const JDK_CLASSES: JdkClass[] = [
     typeParams: ['T'],
     fields: [f('length', 'int', 'Number of elements.')],
   },
+];
+
+
+// ---- Classes that only need an import (no member suggestions) --------------------------------
+
+const importOnly = (pkg: string, names: string[], kind: 'class' | 'interface' = 'class'): JdkClass[] =>
+  names.map((name) => ({ name, pkg, kind }));
+
+const IMPORT_ONLY: JdkClass[] = [
+  ...importOnly('java.util', [
+    'Date', 'Calendar', 'GregorianCalendar', 'Locale', 'Timer', 'TimerTask', 'UUID', 'StringTokenizer', 'BitSet',
+    'EnumMap', 'EnumSet', 'IdentityHashMap', 'WeakHashMap', 'Hashtable', 'Vector', 'Properties', 'Currency',
+    'IntSummaryStatistics', 'OptionalLong', 'NoSuchElementException', 'InputMismatchException',
+    'ConcurrentModificationException', 'EmptyStackException',
+  ]),
+  ...importOnly('java.util', ['Comparator', 'ListIterator', 'SortedMap', 'NavigableMap', 'SortedSet', 'NavigableSet'], 'interface'),
+  ...importOnly('java.util.function', [
+    'Function', 'BiFunction', 'Supplier', 'Consumer', 'BiConsumer', 'Predicate', 'BiPredicate', 'UnaryOperator',
+    'BinaryOperator', 'IntFunction', 'IntPredicate', 'IntUnaryOperator', 'IntBinaryOperator', 'IntConsumer',
+    'IntSupplier', 'ToIntFunction', 'ToLongFunction', 'ToDoubleFunction', 'DoubleUnaryOperator',
+    'DoubleBinaryOperator', 'BooleanSupplier',
+  ], 'interface'),
+  ...importOnly('java.util.stream', ['LongStream', 'DoubleStream', 'Collector'], 'interface'),
+  ...importOnly('java.util.concurrent', [
+    'ConcurrentHashMap', 'Executors', 'CompletableFuture', 'CountDownLatch', 'CyclicBarrier', 'Semaphore',
+    'ThreadLocalRandom', 'CopyOnWriteArrayList', 'LinkedBlockingQueue', 'ArrayBlockingQueue',
+    'ConcurrentLinkedQueue', 'ConcurrentLinkedDeque', 'ForkJoinPool', 'ExecutionException', 'TimeoutException',
+    'TimeUnit',
+  ]),
+  ...importOnly('java.util.concurrent', [
+    'ExecutorService', 'Executor', 'ScheduledExecutorService', 'Future', 'Callable', 'BlockingQueue', 'ConcurrentMap',
+  ], 'interface'),
+  ...importOnly('java.util.concurrent.atomic', [
+    'AtomicInteger', 'AtomicLong', 'AtomicBoolean', 'AtomicReference', 'AtomicIntegerArray',
+  ]),
+  ...importOnly('java.util.concurrent.locks', ['ReentrantLock', 'ReentrantReadWriteLock']),
+  ...importOnly('java.util.concurrent.locks', ['Lock', 'ReadWriteLock', 'Condition'], 'interface'),
+  ...importOnly('java.util.regex', ['Pattern', 'Matcher', 'PatternSyntaxException']),
+  ...importOnly('java.io', [
+    'IOException', 'FileNotFoundException', 'UncheckedIOException', 'EOFException', 'File', 'FileReader',
+    'FileWriter', 'BufferedReader', 'BufferedWriter', 'InputStreamReader', 'OutputStreamWriter', 'PrintWriter',
+    'InputStream', 'OutputStream', 'ByteArrayInputStream', 'ByteArrayOutputStream', 'StringReader', 'StringWriter',
+    'ObjectInputStream', 'ObjectOutputStream', 'FileInputStream', 'FileOutputStream', 'BufferedInputStream',
+    'BufferedOutputStream', 'DataInputStream', 'DataOutputStream', 'Reader', 'Writer',
+  ]),
+  ...importOnly('java.io', ['Serializable', 'Closeable'], 'interface'),
+  ...importOnly('java.nio.file', ['Files', 'Paths', 'StandardOpenOption', 'NoSuchFileException']),
+  ...importOnly('java.nio.file', ['Path'], 'interface'),
+  ...importOnly('java.nio.charset', ['StandardCharsets', 'Charset']),
+  ...importOnly('java.math', ['BigInteger', 'BigDecimal', 'RoundingMode', 'MathContext']),
+  ...importOnly('java.time', [
+    'LocalDate', 'LocalDateTime', 'LocalTime', 'Duration', 'Instant', 'Period', 'ZonedDateTime', 'ZoneId',
+    'DayOfWeek', 'Month', 'Year', 'YearMonth', 'DateTimeException',
+  ]),
+  ...importOnly('java.time.format', ['DateTimeFormatter', 'DateTimeParseException']),
+  ...importOnly('java.time.temporal', ['ChronoUnit']),
+  ...importOnly('java.text', ['DecimalFormat', 'NumberFormat', 'SimpleDateFormat', 'ParseException']),
+];
+
+const detailedNames = new Set(DETAILED_CLASSES.map((cls) => cls.name));
+
+/** Everything the suggestions and the automatic imports know about: classes with members first. */
+export const JDK_CLASSES: JdkClass[] = [
+  ...DETAILED_CLASSES,
+  ...IMPORT_ONLY.filter((cls) => !detailedNames.has(cls.name)),
 ];

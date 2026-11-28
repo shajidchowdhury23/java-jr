@@ -6,6 +6,7 @@ import { useUiStore, type PanelTab } from '../stores/uiStore';
 import { DiagnosticsPanel } from './DiagnosticsPanel';
 import { ExecutionFooter } from './ExecutionFooter';
 import { TerminalPanel } from './TerminalPanel';
+import { TerminalInput } from './TerminalInput';
 
 interface TabProps {
   id: PanelTab;
@@ -60,7 +61,7 @@ export function TerminalCard() {
   return (
     <section
       aria-label="Terminal and diagnostics"
-      className="flex h-[40vh] min-h-[240px] flex-col overflow-hidden rounded-2xl border border-stone-800 bg-stone-950 shadow-xl shadow-stone-900/10 lg:h-auto"
+      className="flex h-[40vh] min-h-[240px] flex-col overflow-hidden rounded-2xl border border-stone-800 bg-stone-950 shadow-xl shadow-stone-900/10 desktop:h-auto"
     >
       <div className="flex items-center justify-between gap-2 border-b border-stone-800 bg-stone-900 px-4 py-3">
         <div className="flex items-center gap-2" role="tablist" aria-label="Output views">
@@ -120,7 +121,10 @@ export function TerminalCard() {
         {tab === 'terminal' ? <TerminalPanel /> : <DiagnosticsPanel />}
       </div>
 
+      {tab === 'terminal' && <TerminalInput />}
+
       <ExecutionFooter />
+
     </section>
   );
 }

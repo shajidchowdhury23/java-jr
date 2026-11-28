@@ -30,7 +30,7 @@ function ShortcutList({ items }: { items: [string, string][] }) {
 }
 
 export function SettingsPanel() {
-  const { theme, fontSize, wordWrap, setTheme, setFontSize, setWordWrap } = useSettingsStore();
+  const { theme, fontSize, wordWrap, setTheme, setFontSize, setWordWrap, autoImports, setAutoImports } = useSettingsStore();
   const appShortcuts: [string, string][] = commandRegistry
     .list()
     .filter((c) => c.shortcut)
@@ -68,6 +68,18 @@ export function SettingsPanel() {
         />
         Wrap long lines
       </label>
+
+
+      <label className="flex items-center gap-2 text-xs font-medium text-stone-700 dark:text-stone-200">
+        <input
+          type="checkbox"
+          className="accent-java-500"
+          checked={autoImports}
+          onChange={(e) => setAutoImports(e.target.checked)}
+        />
+        Add imports automatically
+      </label>
+
 
       <section>
         <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-stone-400">Java Jr shortcuts</h3>

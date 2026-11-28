@@ -14,6 +14,15 @@ function buildCommands(): Command[] {
     { id: 'run.debug', title: 'Run: Debug Program (find problems)', shortcut: 'F6', run: debugProgram },
     { id: 'run.stop', title: 'Run: Stop Program', shortcut: 'Shift+F5', run: stopProgram },
     { id: 'edit.beautify', title: 'Edit: Beautify Code', shortcut: 'Shift+Alt+F', run: beautifyCurrentCode },
+    {
+      id: 'edit.addImports',
+      title: 'Edit: Add Missing Imports',
+      shortcut: 'Shift+Alt+O',
+      run: async () => {
+        const { applyMissingImports } = await import('../editor/autoImports');
+        if (applyMissingImports({ force: true }) === 0) ui().flash('No imports to add');
+      },
+    },
     { id: 'file.save', title: 'File: Save to History', shortcut: 'Ctrl+S', run: saveCurrentDocument },
     { id: 'file.new', title: 'File: New Program', run: newDocument },
     { id: 'file.download', title: 'File: Download .java', run: downloadCurrentSource },

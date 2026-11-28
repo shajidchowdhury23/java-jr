@@ -1,4 +1,3 @@
-import type { Preset } from '../editor/presets';
 import { historyService } from '../history/historyInstance';
 import type { HistoryEntry } from '../history/types';
 import { confirmDialog, promptDialog } from '../stores/dialogStore';
@@ -47,13 +46,6 @@ export async function newDocument(): Promise<void> {
   if (!(await confirmDiscard())) return;
   editor().resetDocument();
   ui().flash('Started a new program');
-}
-
-export async function loadPreset(preset: Preset): Promise<void> {
-  if (editor().docId === null && editor().code === preset.code) return;
-  if (!(await confirmDiscard())) return;
-  editor().resetDocument(preset.code);
-  ui().flash(`Loaded the ${preset.label} example`);
 }
 
 export function downloadCurrentSource(): void {

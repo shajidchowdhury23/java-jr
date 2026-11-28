@@ -4,6 +4,11 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      screens: {
+        // Two columns only on a computer: a wide window AND a mouse or trackpad as the main pointer.
+        // A phone or tablet (touch) always stacks the terminal below the editor, even when held sideways.
+        desktop: { raw: '(min-width: 1024px) and (hover: hover) and (pointer: fine)' },
+      },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"Fira Code"', 'ui-monospace', 'Consolas', 'monospace'],

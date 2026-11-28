@@ -1,13 +1,10 @@
 import { Bug, Download, FilePlus, Loader2, Play, Save, Sparkles, Square } from 'lucide-react';
-import { beautifyCurrentCode, downloadCurrentSource, loadPreset } from '../app/documentActions';
+import { beautifyCurrentCode, downloadCurrentSource } from '../app/documentActions';
 import { commandRegistry } from '../commands/commandRegistry';
-import { PRESETS } from '../editor/presets';
 import { debugProgram, runProgram, stopProgram } from '../execution/runner';
-import { useEditorStore } from '../stores/editorStore';
 import { selectIsActive, useExecutionStore } from '../stores/executionStore';
 
 export function ControlBar() {
-  const code = useEditorStore((s) => s.code);
   const active = useExecutionStore(selectIsActive);
   const mode = useExecutionStore((s) => s.mode);
 
@@ -16,30 +13,11 @@ export function ControlBar() {
 
   return (
     <div
-      className="flex flex-none flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-white p-3 shadow-md shadow-stone-900/5 dark:border-stone-800 dark:bg-stone-900"
+      className="flex flex-none flex-wrap items-center justify-start gap-3 rounded-2xl border border-stone-200/80 bg-white p-3 shadow-md shadow-stone-900/5 dark:border-stone-800 dark:bg-stone-900"
       role="toolbar"
       aria-label="Editor actions"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 hidden text-xs font-semibold uppercase tracking-wider text-stone-400 lg:inline-block">
-          Examples:
-        </span>
-        {PRESETS.map((preset) => {
-          const selected = code === preset.code;
-          return (
-            <button
-              key={preset.id}
-              className={`chip${selected ? ' chip-active' : ''}`}
-              aria-pressed={selected}
-              onClick={() => void loadPreset(preset)}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-start gap-2">
         <button
           className="btn btn-run"
           disabled={active}
@@ -51,7 +29,7 @@ export function ControlBar() {
           ) : (
             <Play className="h-4 w-4 fill-current" aria-hidden="true" />
           )}
-          <span>{running ? 'Running…' : 'Run'}</span>
+          <span>{running ? 'Running\u2026' : 'Run'}</span>
         </button>
         <button
           className="btn btn-danger"
@@ -73,7 +51,7 @@ export function ControlBar() {
           ) : (
             <Bug className="h-4 w-4" aria-hidden="true" />
           )}
-          <span>{debugging ? 'Debugging…' : 'Debug'}</span>
+          <span>{debugging ? 'Debugging\u2026' : 'Debug'}</span>
         </button>
         <button
           className="btn btn-beautify"
@@ -88,7 +66,7 @@ export function ControlBar() {
           <span>Download</span>
         </button>
 
-        <span className="mx-1 hidden h-5 w-px bg-stone-200 dark:bg-stone-700 sm:block" />
+        <span className="mx-1 hidden h-5 w-px bg-stone-200 dark:bg-stone-700 sm:block" aria-hidden="true" />
 
         <button
           className="btn btn-outline"

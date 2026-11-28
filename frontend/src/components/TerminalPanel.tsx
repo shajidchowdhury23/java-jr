@@ -25,7 +25,7 @@ export function TerminalPanel() {
       role="log"
       aria-label="Terminal output"
       tabIndex={0}
-      className="h-full space-y-1 overflow-y-auto p-4 font-mono text-xs leading-relaxed sm:text-sm"
+      className="h-full space-y-1 overflow-y-auto p-4 font-mono text-sm leading-relaxed"
     >
       {lines.length === 0 ? (
         <div className="text-stone-400">{'// Terminal cleared.'}</div>

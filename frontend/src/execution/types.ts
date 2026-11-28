@@ -16,7 +16,7 @@ export type ExecutionStatus =
 /** What the UI can show: nothing running (IDLE) or one of the backend states. */
 export type UiStatus = 'IDLE' | ExecutionStatus;
 
-export type EventType = 'STATUS' | 'STDOUT' | 'STDERR' | 'COMPILE_OUTPUT' | 'SYSTEM';
+export type EventType = 'STATUS' | 'STDOUT' | 'STDERR' | 'STDIN' | 'COMPILE_OUTPUT' | 'SYSTEM';
 
 export interface ExecutionEvent {
   seq: number;

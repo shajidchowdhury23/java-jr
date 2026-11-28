@@ -88,5 +88,11 @@ export const api = {
   diagnostics: (code: string) => postCode<DiagnosticsResponse>('/diagnostics', code),
   format: (code: string) => postCode<FormatResponse>('/format', code),
   stop: (id: string) => request<ExecutionAccepted>(`/stop/${encodeURIComponent(id)}`, { method: 'POST' }),
+  sendInput: (id: string, text: string, endOfInput: boolean) =>
+    request<ExecutionAccepted>(`/executions/${encodeURIComponent(id)}/input`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, endOfInput }),
+    }),
   getExecution: (id: string) => request<ExecutionResult>(`/executions/${encodeURIComponent(id)}`),
 };

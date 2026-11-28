@@ -7,12 +7,17 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { getEditor, getMonaco, setEditor } from './editorRef';
 import { buildMarkers } from './markers';
 import { EDITOR_THEME } from './monacoSetup';
+import { startAutoImports } from './autoImports';
+import { useTouchDevice } from '../hooks/useTouchDevice';
 
 export default function EditorPane() {
   const code = useEditorStore((s) => s.code);
   const setCode = useEditorStore((s) => s.setCode);
   const setCursor = useEditorStore((s) => s.setCursor);
-  const fontSize = useSettingsStore((s) => s.fontSize);
+  const chosenFontSize = useSettingsStore((s) => s.fontSize);
+  const touchDevice = useTouchDevice();
+  // Phones and tablets always use 14 px; the size chosen in Settings is for computers.
+  const fontSize = touchDevice ? 14 : chosenFontSize;
   const wordWrap = useSettingsStore((s) => s.wordWrap);
   const diagnostics = useDiagnosticsStore((s) => s.diagnostics);
   const runtimeError = useDiagnosticsStore((s) => s.runtimeError);
@@ -44,7 +49,15 @@ export default function EditorPane() {
       tabCompletion: 'on' as const,
       snippetSuggestions: 'top' as const,
       suggestOnTriggerCharacters: true,
-      scrollBeyondLastLine: false,
+      scrollBeyondLastLine: true,
+      // The suggestion list should open below the cursor: keep room below it, measure against the window,
+      // and keep the list short (Monaco puts it above only when it does not fit below).
+      fixedOverflowWidgets: true,
+      cursorSurroundingLines: 14,
+      cursorSurroundingLinesStyle: 'all' as const,
+      suggestFontSize: 13,
+      suggestLineHeight: 22,
+      suggest: { showStatusBar: false },
       smoothScrolling: true,
       ariaLabel: 'Java code editor',
       accessibilitySupport: 'auto' as const,
@@ -54,6 +67,7 @@ export default function EditorPane() {
 
   const handleMount: OnMount = (editor, monaco) => {
     setEditor(editor, monaco);
+    editor.onDidDispose(startAutoImports(editor));
     editor.onDidChangeCursorPosition((e) => setCursor(e.position.lineNumber, e.position.column));
 
     // Expose app commands in Monaco's command palette (F1 / Ctrl+Shift+P).

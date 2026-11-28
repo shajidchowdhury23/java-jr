@@ -2,6 +2,7 @@ import { FileCode } from 'lucide-react';
 import { lazy, Suspense, useDeferredValue, useMemo } from 'react';
 import { selectSaveLabel, useEditorStore } from '../stores/editorStore';
 import { deriveFileName } from '../utils/fileName';
+import { KeyboardBar } from './KeyboardBar';
 
 // Monaco is heavy: load it after the app shell is on screen.
 const EditorPane = lazy(() => import('../editor/EditorPane'));
@@ -25,7 +26,7 @@ export function EditorCard() {
   return (
     <section
       aria-label="Code editor"
-      className="flex h-[55vh] min-h-[340px] flex-col overflow-hidden rounded-2xl border border-stone-800 bg-stone-900 shadow-xl shadow-stone-900/10 lg:h-auto"
+      className="flex h-[55vh] min-h-[340px] flex-col overflow-hidden rounded-2xl border border-stone-800 bg-stone-900 shadow-xl shadow-stone-900/10 desktop:h-auto"
     >
       <div className="flex items-center justify-between gap-3 border-b border-stone-800 bg-stone-950 px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -57,6 +58,7 @@ export function EditorCard() {
           <EditorPane />
         </Suspense>
       </div>
+      <KeyboardBar />
     </section>
   );
 }

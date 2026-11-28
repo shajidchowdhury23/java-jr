@@ -26,12 +26,12 @@ export default function App() {
   useGlobalShortcuts();
 
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh">
+    <div className="flex min-h-dvh flex-col desktop:h-dvh">
       <Header backend={state} javaVersion={javaVersion} />
 
-      <main className="mx-auto flex w-full max-w-[1700px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:min-h-0">
+      <main className="mx-auto flex w-full max-w-[1700px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 desktop:min-h-0">
         <ControlBar />
-        <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-4 desktop:min-h-0 desktop:flex-1 desktop:grid-cols-2 desktop:grid-rows-[minmax(0,1fr)]">
           <EditorCard />
           <TerminalCard />
         </div>

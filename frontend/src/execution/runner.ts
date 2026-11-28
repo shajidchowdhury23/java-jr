@@ -7,6 +7,7 @@ import { useTerminalStore, type LineKind } from '../stores/terminalStore';
 import { useUiStore } from '../stores/uiStore';
 import { messageOf } from '../utils/format';
 import { isTerminalStatus, type ExecutionEvent, type ExecutionStatus } from './types';
+import { readsStandardInput } from './inputDetection';
 
 const MAX_RECONNECTS = 3;
 
@@ -27,6 +28,7 @@ interface ActiveRun {
 const TEXT_KIND: Record<string, LineKind> = {
   STDOUT: 'stdout',
   STDERR: 'stderr',
+  STDIN: 'stdout',
   COMPILE_OUTPUT: 'compile-error',
   SYSTEM: 'system',
 };
@@ -50,16 +52,28 @@ export function debugProgram(): Promise<void> {
 async function start(mode: RunKind): Promise<void> {
   if (selectIsActive(execution())) return;
 
+  // Add the imports the program needs first, so a forgotten import never blocks the run.
+  try {
+    const { applyMissingImports } = await import('../editor/autoImports');
+    applyMissingImports();
+  } catch {
+    // The editor may not be loaded yet; the run simply goes ahead.
+  }
+
   const { code, docId } = useEditorStore.getState();
   if (code.trim() === '') {
     ui().flash('Nothing to run: the editor is empty.');
     return;
   }
 
+  const readsInput = readsStandardInput(code);
   terminal().clear();
   diagnostics().clear();
-  execution().begin(mode);
+  execution().begin(mode, readsInput);
   ui().setPanelTab('terminal');
+  if (readsInput) {
+    terminal().append('system', 'This program reads input. Type it in the box under the terminal and press Enter.');
+  }
 
   try {
     const accepted = mode === 'debug' ? await api.debug(code) : await api.execute(code);
@@ -94,6 +108,30 @@ export async function stopProgram(): Promise<void> {
     ui().flash(`Could not stop the program: ${messageOf(error)}`);
   }
 }
+
+
+/** Sends one typed line (with its newline) to the running program. */
+export async function sendProgramInput(text: string): Promise<void> {
+  const run = current;
+  if (!run || run.finished) return;
+  try {
+    await api.sendInput(run.id, text, false);
+  } catch (error) {
+    ui().flash(`Could not send the input: ${messageOf(error)}`);
+  }
+}
+
+/** Tells the running program there is no more input (like Ctrl+D in a console). */
+export async function endProgramInput(): Promise<void> {
+  const run = current;
+  if (!run || run.finished) return;
+  try {
+    await api.sendInput(run.id, '', true);
+  } catch (error) {
+    ui().flash(`Could not end the input: ${messageOf(error)}`);
+  }
+}
+
 
 function describeSubmitError(error: unknown): string {
   if (error instanceof ApiRequestError) return error.message;
@@ -138,6 +176,9 @@ function connect(run: ActiveRun): void {
   };
 }
 
+/** Start-up lines the person has no use for: "Starting sandbox...", "$ javac ...", "$ java ...". */
+const HIDDEN_START_LINES = /^(Starting sandbox|\$ java)/;
+
 function handleEvent(run: ActiveRun, event: ExecutionEvent): void {
   if (event.seq <= run.lastSeq) return; // already shown (replay after a reconnect)
   run.lastSeq = event.seq;
@@ -146,6 +187,7 @@ function handleEvent(run: ActiveRun, event: ExecutionEvent): void {
     applyStatus(run, event.status);
     return;
   }
+  if (event.type === 'SYSTEM' && HIDDEN_START_LINES.test(event.text ?? '')) return;
   if (event.text) {
     terminal().appendChunk(TEXT_KIND[event.type] ?? 'stdout', event.text);
   }
