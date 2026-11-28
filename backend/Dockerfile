@@ -7,7 +7,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
 
 # ---- run ------------------------------------------------------------------------------------------
 # A JDK, not a JRE: the code formatter (google-java-format) uses the compiler's own classes.
-FROM eclipse-temurin:21-jdk-alpine
+FROM eclipse-temurin:25-jdk-alpine
 
 # The docker command-line client: the backend starts one sandbox container per run through it.
 RUN apk add --no-cache docker-cli \
