@@ -11,9 +11,11 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       proxy: {
-        '/api': { target: backend, changeOrigin: true },
+        // The page's own address is passed on to the backend unchanged (no changeOrigin), so a request
+        // from a phone on the same network counts as coming from the same site, not as a foreign one.
+        '/api': { target: backend },
         // Live execution output (WebSocket).
-        '/ws': { target: backend, changeOrigin: true, ws: true },
+        '/ws': { target: backend, ws: true },
       },
     },
     build: {
